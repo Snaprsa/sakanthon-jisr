@@ -1,0 +1,14 @@
+{
+  "name": "jisr-altamalluk",
+  "version": "0.1.0",
+  "description": "جسر التملك — Sakanthon 2026 prototype (beneficiary / developer / fund views)",
+  "private": true,
+  "scripts": {
+    "test": "npm run test:engine && npm run test:dom",
+    "test:engine": "node tests/test_engine.js",
+    "test:dom": "node tests/test_dom.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.0.0"
+  }
+}

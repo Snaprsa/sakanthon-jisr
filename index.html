@@ -1,0 +1,2186 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>جسر التملك — احسب فجوة التملك</title>
+<style>
+  :root{
+    --ink:#16211D;
+    --ink-soft:#4B5852;
+    --paper:#FAF7F1;
+    --card:#FFFFFF;
+    --line:#E7E1D4;
+    --primary:#123A32;      /* deep institutional teal-navy */
+    --primary-ink:#FFFFFF;
+    --accent:#C68A2E;       /* fund / gold */
+    --buyer:#1F7A5C;        /* beneficiary / green */
+    --fund:#C68A2E;         /* fund / gold, matches accent */
+    --danger:#9B3B2E;
+    --radius-lg:22px;
+    --radius-md:14px;
+    --radius-sm:9px;
+    --shadow:0 10px 30px -14px rgba(18,58,50,0.35);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"Segoe UI","Tahoma","Geeza Pro","Dubai","Arial",sans-serif;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{
+    width:100%;
+    max-width:440px;
+    min-height:100vh;
+    background:var(--paper);
+    display:flex;
+    flex-direction:column;
+    position:relative;
+  }
+
+  /* ---------- top bar / progress ---------- */
+  .topbar{
+    padding:18px 22px 8px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-weight:800;
+    font-size:15px;
+    color:var(--primary);
+    letter-spacing:.2px;
+  }
+  .brand .dot{
+    width:9px;height:9px;border-radius:50%;
+    background:var(--accent);
+    flex:none;
+  }
+  .steps{display:flex;gap:6px;}
+  .steps span{
+    width:20px;height:4px;border-radius:99px;
+    background:var(--line);
+    transition:background .25s ease;
+  }
+  .steps span.on{background:var(--primary);}
+
+  /* ---------- screens ---------- */
+  .screen{
+    display:none;
+    flex:1;
+    flex-direction:column;
+    padding:6px 22px 28px;
+    animation:rise .32s ease both;
+  }
+  .screen.active{display:flex;}
+  @keyframes rise{
+    from{opacity:0; transform:translateY(8px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .screen{animation:none;}
+  }
+
+  /* ---------- typography ---------- */
+  h1{
+    font-size:26px;
+    line-height:1.35;
+    margin:14px 0 10px;
+    color:var(--primary);
+    font-weight:800;
+  }
+  .lede{
+    font-size:15.5px;
+    line-height:1.75;
+    color:var(--ink-soft);
+    margin:0 0 22px;
+  }
+  .eyebrow{
+    font-size:12.5px;
+    font-weight:700;
+    color:var(--accent);
+    letter-spacing:.4px;
+    margin-bottom:6px;
+  }
+
+  /* ---------- screen 1 hero visual ---------- */
+  .hero-wrap{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:26px;
+  }
+  .hero-badge{
+    width:64px;height:64px;
+    border-radius:18px;
+    background:linear-gradient(155deg,var(--primary),#0B241F);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:var(--shadow);
+    margin-bottom:4px;
+  }
+  .hero-badge svg{width:30px;height:30px;}
+
+  .mini-flow{
+    display:flex;
+    align-items:stretch;
+    gap:10px;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    padding:16px;
+    box-shadow:var(--shadow);
+  }
+  .mini-step{
+    flex:1;
+    text-align:center;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+  }
+  .mini-step .icon{
+    width:38px;height:38px;
+    border-radius:12px;
+    background:#F1ECE0;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .mini-step .icon svg{width:19px;height:19px;stroke:var(--primary);}
+  .mini-step span{
+    font-size:11.5px;
+    color:var(--ink-soft);
+    font-weight:600;
+    line-height:1.35;
+  }
+  .mini-arrow{
+    align-self:center;
+    color:var(--line);
+    font-size:14px;
+    padding-top:19px;
+  }
+
+  .example-chip{
+    background:#EFEAE0;
+    border-radius:var(--radius-md);
+    padding:12px 14px;
+    font-size:13px;
+    color:var(--ink-soft);
+    line-height:1.6;
+  }
+  .example-chip b{color:var(--primary);}
+
+  /* ---------- buttons ---------- */
+  .btn{
+    display:block;
+    width:100%;
+    border:none;
+    border-radius:16px;
+    padding:17px 20px;
+    font-size:16.5px;
+    font-weight:800;
+    cursor:pointer;
+    text-align:center;
+    font-family:inherit;
+    transition:transform .12s ease, box-shadow .12s ease, opacity .12s ease;
+  }
+  .btn:active{transform:scale(.98);}
+  .btn-primary{
+    background:var(--primary);
+    color:#fff;
+    box-shadow:0 12px 24px -10px rgba(18,58,50,.55);
+  }
+  .btn-primary:disabled{
+    opacity:.45;
+    cursor:not-allowed;
+    box-shadow:none;
+  }
+  .btn-ghost{
+    background:transparent;
+    color:var(--primary);
+    border:1.5px solid var(--line);
+  }
+  .btn-text{
+    background:none;
+    border:none;
+    color:var(--ink-soft);
+    font-size:13.5px;
+    font-weight:700;
+    padding:10px;
+    cursor:pointer;
+    text-decoration:underline;
+    font-family:inherit;
+  }
+  .footnote{
+    text-align:center;
+    font-size:11.5px;
+    color:#9AA39C;
+    margin-top:14px;
+    line-height:1.6;
+  }
+
+  /* ---------- screen 2 form ---------- */
+  .field{margin-bottom:18px;}
+  .field label{
+    display:block;
+    font-size:14px;
+    font-weight:700;
+    color:var(--primary);
+    margin-bottom:8px;
+  }
+  .field .help{
+    font-size:12.5px;
+    color:var(--ink-soft);
+    margin-top:6px;
+    line-height:1.55;
+  }
+  .input-wrap{
+    position:relative;
+    display:flex;
+    align-items:center;
+  }
+  .input-wrap input{
+    width:100%;
+    font-family:inherit;
+    font-size:19px;
+    font-weight:700;
+    padding:15px 62px 15px 16px;
+    border-radius:14px;
+    border:1.6px solid var(--line);
+    background:var(--card);
+    color:var(--ink);
+    outline:none;
+    transition:border-color .15s ease;
+    direction:ltr;
+    text-align:right;
+  }
+  .input-wrap input::placeholder{
+    color:#B9BCB6;
+    font-weight:500;
+    font-size:16px;
+  }
+  .input-wrap input:focus{border-color:var(--primary);}
+  .input-wrap .unit{
+    position:absolute;
+    left:14px;
+    font-size:13px;
+    font-weight:800;
+    color:var(--ink-soft);
+    background:#F1ECE0;
+    padding:5px 9px;
+    border-radius:8px;
+  }
+  .error-msg{
+    display:none;
+    background:#FBEAE6;
+    color:var(--danger);
+    border-radius:10px;
+    padding:10px 12px;
+    font-size:13px;
+    font-weight:600;
+    margin-bottom:16px;
+    line-height:1.55;
+  }
+  .error-msg.show{display:block;}
+  .form-spacer{flex:1;}
+
+  /* ---------- screen 3 results ---------- */
+  .result-card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    padding:20px;
+    box-shadow:var(--shadow);
+    margin-bottom:16px;
+  }
+  .row-line{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    padding:11px 0;
+    border-bottom:1px dashed var(--line);
+  }
+  .row-line:last-child{border-bottom:none;}
+  .row-line .k{
+    font-size:13.5px;
+    color:var(--ink-soft);
+    font-weight:600;
+  }
+  .row-line .v{
+    font-size:16px;
+    font-weight:800;
+    color:var(--ink);
+    direction:ltr;
+  }
+  .row-line.gap .v{color:var(--accent);}
+  .row-line.contrib .v{color:var(--accent);}
+
+  .split-card{
+    background:var(--primary);
+    border-radius:var(--radius-lg);
+    padding:22px 20px 20px;
+    color:#fff;
+    margin-bottom:16px;
+    box-shadow:var(--shadow);
+  }
+  .split-title{
+    font-size:13px;
+    font-weight:700;
+    opacity:.8;
+    margin-bottom:16px;
+  }
+  .bar-track{
+    display:flex;
+    width:100%;
+    height:22px;
+    border-radius:99px;
+    overflow:hidden;
+    background:rgba(255,255,255,.14);
+  }
+  .bar-seg{
+    height:100%;
+    transition:width .7s cubic-bezier(.16,1,.3,1);
+  }
+  .seg-buyer{background:linear-gradient(90deg,#2E9E77,#1F7A5C);}
+  .seg-fund{background:linear-gradient(90deg,#E0A63C,#C68A2E);}
+  @media (prefers-reduced-motion:reduce){
+    .bar-seg{transition:none;}
+  }
+  .legend{
+    display:flex;
+    justify-content:space-between;
+    margin-top:16px;
+    gap:10px;
+  }
+  .legend-item{
+    flex:1;
+    background:rgba(255,255,255,.08);
+    border-radius:12px;
+    padding:12px 12px;
+  }
+  .legend-item .dot{
+    width:9px;height:9px;border-radius:50%;
+    display:inline-block;
+    margin-left:6px;
+  }
+  .dot-buyer{background:#2E9E77;}
+  .dot-fund{background:#E0A63C;}
+  .legend-item .lab{
+    font-size:12px;
+    opacity:.85;
+    font-weight:600;
+  }
+  .legend-item .pct{
+    font-size:22px;
+    font-weight:800;
+    margin-top:4px;
+    direction:ltr;
+    text-align:right;
+  }
+
+  .path-card{
+    background:#F1ECE0;
+    border-radius:var(--radius-lg);
+    padding:18px 20px;
+    margin-bottom:16px;
+  }
+  .path-card h3{
+    font-size:14px;
+    margin:0 0 8px;
+    color:var(--primary);
+  }
+  .path-card p{
+    font-size:13.5px;
+    line-height:1.75;
+    color:var(--ink-soft);
+    margin:0 0 10px;
+  }
+  .path-card .example-note{
+    font-size:12px;
+    color:#8A7A55;
+    background:#fff;
+    border-radius:10px;
+    padding:9px 11px;
+    line-height:1.6;
+  }
+
+  /* ---------- schedule card ---------- */
+  .schedule-card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    padding:18px 18px 20px;
+    margin-bottom:16px;
+    box-shadow:var(--shadow);
+  }
+  .schedule-card h3{
+    font-size:14px;
+    margin:0 0 4px;
+    color:var(--primary);
+  }
+  .schedule-card .sub{
+    font-size:12.5px;
+    color:var(--ink-soft);
+    line-height:1.6;
+    margin:0 0 14px;
+  }
+  .tabs{
+    display:flex;
+    gap:6px;
+    background:#F1ECE0;
+    border-radius:12px;
+    padding:4px;
+    margin-bottom:10px;
+  }
+  .tab{
+    flex:1;
+    text-align:center;
+    padding:9px 4px;
+    border-radius:9px;
+    font-size:13px;
+    font-weight:700;
+    color:var(--ink-soft);
+    cursor:pointer;
+    transition:background .15s ease, color .15s ease;
+    user-select:none;
+  }
+  .tab.active{
+    background:var(--primary);
+    color:#fff;
+  }
+  .assumption-line{
+    font-size:11.5px;
+    color:#8A7A55;
+    background:#F8F4E9;
+    border-radius:9px;
+    padding:8px 10px;
+    margin-bottom:14px;
+    line-height:1.6;
+    text-align:center;
+  }
+  .stat-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    margin-bottom:14px;
+  }
+  .stat-box{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:12px 12px;
+  }
+  .stat-box .lab{
+    font-size:11.5px;
+    color:var(--ink-soft);
+    font-weight:600;
+    margin-bottom:4px;
+    line-height:1.4;
+  }
+  .stat-box .val{
+    font-size:17px;
+    font-weight:800;
+    color:var(--primary);
+    direction:ltr;
+    text-align:right;
+  }
+  .table-wrap{
+    max-height:230px;
+    overflow-y:auto;
+    border:1px solid var(--line);
+    border-radius:12px;
+  }
+  table.sched{
+    width:100%;
+    border-collapse:collapse;
+    font-size:12.5px;
+  }
+  table.sched thead th{
+    position:sticky;
+    top:0;
+    background:#F1ECE0;
+    color:var(--primary);
+    font-weight:800;
+    padding:9px 6px;
+    text-align:center;
+    z-index:1;
+  }
+  table.sched tbody td{
+    padding:8px 6px;
+    text-align:center;
+    border-top:1px solid var(--line);
+    color:var(--ink);
+    direction:ltr;
+  }
+  table.sched tbody td:first-child{
+    font-weight:800;
+    color:var(--primary);
+    direction:rtl;
+  }
+  .schedule-note{
+    font-size:11.5px;
+    color:var(--ink-soft);
+    line-height:1.7;
+    margin-top:12px;
+  }
+  .schedule-empty{
+    font-size:13px;
+    color:var(--ink-soft);
+    line-height:1.7;
+    text-align:center;
+    padding:8px 4px;
+  }
+
+  .disclaimer{
+    font-size:11.5px;
+    color:#9AA39C;
+    line-height:1.7;
+    padding:0 2px;
+    margin-bottom:18px;
+  }
+
+  .confirm-box{
+    display:none;
+    background:#E7F3EC;
+    border:1px solid #BFE0CE;
+    border-radius:var(--radius-md);
+    padding:14px 16px;
+    font-size:13.5px;
+    color:#1F5E42;
+    line-height:1.7;
+    font-weight:600;
+    margin-top:4px;
+  }
+  .confirm-box.show{display:block;}
+
+  /* ============================================================
+     PHASE 2 ADDITIONS — top nav shell + developer/fund/assumptions
+     pages. The beneficiary page below is untouched; it keeps its
+     original 440px mobile-card feel. These new pages use a wider
+     container since they carry tables/charts that need the room —
+     a deliberate, scoped exception, not a redesign of the identity.
+     ============================================================ */
+
+  body{ align-items:flex-start; }
+  .shell{
+    width:100%;
+    max-width:100%;
+    min-height:100vh;
+    background:var(--paper);
+    display:flex;
+    flex-direction:column;
+  }
+
+  .topnav{
+    position:sticky;
+    top:0;
+    z-index:20;
+    background:var(--primary);
+    display:flex;
+    align-items:center;
+    gap:2px;
+    padding:0 8px;
+    overflow-x:auto;
+    box-shadow:0 6px 18px -10px rgba(0,0,0,.35);
+  }
+  .topnav::-webkit-scrollbar{display:none;}
+  .topnav .navbrand{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    color:#fff;
+    font-weight:800;
+    font-size:14.5px;
+    padding:13px 12px 13px 6px;
+    flex:none;
+    white-space:nowrap;
+  }
+  .topnav .navbrand .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;}
+  .navbtn{
+    flex:none;
+    background:none;
+    border:none;
+    color:rgba(255,255,255,.68);
+    font-family:inherit;
+    font-size:13px;
+    font-weight:700;
+    padding:14px 12px;
+    cursor:pointer;
+    white-space:nowrap;
+    border-bottom:2.5px solid transparent;
+    transition:color .15s ease, border-color .15s ease;
+  }
+  .navbtn:hover{color:#fff;}
+  .navbtn.active{color:#fff; border-bottom-color:var(--accent);}
+
+  .page{display:none;}
+  .page.active{display:block;}
+  .page-wrap{
+    width:100%;
+    max-width:440px;
+    margin:0 auto;
+    padding:20px 20px 60px;
+  }
+  .page-wrap.wide{max-width:820px;}
+
+  .page-head{margin-bottom:20px;}
+  .page-head h1{font-size:22px; margin:0 0 8px;}
+  .page-head p{font-size:13.5px; color:var(--ink-soft); line-height:1.7; margin:0;}
+
+  /* ---------- home page ---------- */
+  .persona-grid{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:12px;
+    margin-top:18px;
+  }
+  @media (min-width:640px){ .persona-grid{grid-template-columns:1fr 1fr 1fr;} }
+  .persona-card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    padding:20px;
+    box-shadow:var(--shadow);
+    cursor:pointer;
+    transition:transform .12s ease;
+    text-align:right;
+  }
+  .persona-card:hover{transform:translateY(-2px);}
+  .persona-card .emoji-badge{
+    width:44px;height:44px;border-radius:12px;
+    background:#F1ECE0;
+    display:flex;align-items:center;justify-content:center;
+    margin-bottom:12px;
+    font-size:20px;
+  }
+  .persona-card h3{font-size:15.5px; margin:0 0 6px; color:var(--primary);}
+  .persona-card p{font-size:12.5px; color:var(--ink-soft); line-height:1.6; margin:0 0 12px;}
+  .persona-card .go{font-size:12.5px; font-weight:800; color:var(--accent);}
+
+  /* ---------- generic section/card building blocks ---------- */
+  .panel{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    padding:18px 18px 20px;
+    margin-bottom:16px;
+    box-shadow:var(--shadow);
+  }
+  .panel h2{font-size:15px; margin:0 0 4px; color:var(--primary);}
+  .panel .panel-sub{font-size:12.5px; color:var(--ink-soft); line-height:1.6; margin:0 0 14px;}
+
+  .fieldgrid{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:14px;
+  }
+  @media (min-width:560px){ .fieldgrid.cols2{grid-template-columns:1fr 1fr;} }
+  .fieldgrid .field{margin-bottom:0;}
+  .fieldgrid .field label{font-size:12.5px;}
+  .fieldgrid .input-wrap input{font-size:15px; padding:12px 56px 12px 12px;}
+  .fieldgrid .input-wrap .unit{font-size:11px; padding:4px 7px; left:10px;}
+
+  .group-title{
+    font-size:12px;
+    font-weight:800;
+    color:var(--accent);
+    letter-spacing:.3px;
+    margin:20px 0 10px;
+    padding-top:14px;
+    border-top:1px dashed var(--line);
+  }
+  .group-title:first-child{margin-top:0; padding-top:0; border-top:none;}
+
+  .preset-row{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px;}
+  .preset-btn{
+    flex:1;
+    min-width:110px;
+    background:#F1ECE0;
+    border:1.5px solid transparent;
+    border-radius:12px;
+    padding:11px 10px;
+    font-family:inherit;
+    font-size:12px;
+    font-weight:800;
+    color:var(--primary);
+    cursor:pointer;
+    text-align:center;
+    line-height:1.4;
+  }
+  .preset-btn.active{border-color:var(--primary); background:#E6E0D2;}
+
+  /* ---------- comparison dashboard ---------- */
+  .dash-table{width:100%; border-collapse:collapse; font-size:13px;}
+  .dash-table th{
+    text-align:center; font-size:11.5px; font-weight:800; color:var(--ink-soft);
+    padding:8px 6px; border-bottom:2px solid var(--line);
+  }
+  .dash-table th:first-child{text-align:right;}
+  .dash-table td{
+    padding:10px 6px; text-align:center; border-bottom:1px solid var(--line);
+    direction:ltr; font-weight:700;
+  }
+  .dash-table td:first-child{text-align:right; direction:rtl; font-weight:700; color:var(--ink);}
+  .dash-table .impact-pos{color:var(--buyer); font-weight:800;}
+  .dash-table .impact-neg{color:var(--danger); font-weight:800;}
+  .dash-table .impact-flat{color:var(--ink-soft);}
+  .dash-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+
+  .kpi-strip{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px;}
+  @media (min-width:560px){ .kpi-strip{grid-template-columns:repeat(4,1fr);} }
+  .kpi-box{
+    background:var(--primary); color:#fff; border-radius:14px; padding:14px 12px;
+  }
+  .kpi-box .kpi-lab{font-size:11px; opacity:.75; font-weight:700; margin-bottom:6px; line-height:1.4;}
+  .kpi-box .kpi-val{font-size:18px; font-weight:800; direction:ltr; text-align:right;}
+  .kpi-box .kpi-delta{font-size:11px; margin-top:4px; font-weight:700; direction:ltr; text-align:right;}
+  .kpi-box .kpi-delta.pos{color:#8FE0BC;}
+  .kpi-box .kpi-delta.neg{color:#F3A48F;}
+
+  .insight-box{
+    background:#F1ECE0; border-radius:14px; padding:14px 16px;
+    font-size:13px; line-height:1.75; color:var(--ink-soft); margin-bottom:18px;
+  }
+  .insight-box b{color:var(--primary);}
+
+  /* ---------- break-even card ---------- */
+  .breakeven-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:6px;}
+  .be-box{background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:12px;}
+  .be-box .lab{font-size:11px; color:var(--ink-soft); font-weight:700; margin-bottom:4px;}
+  .be-box .val{font-size:18px; font-weight:800; color:var(--primary); direction:ltr; text-align:right;}
+  .be-box.highlight{background:var(--primary);}
+  .be-box.highlight .lab{color:rgba(255,255,255,.7);}
+  .be-box.highlight .val{color:#fff;}
+  .headroom-bar-track{
+    height:10px; border-radius:99px; background:var(--line); overflow:hidden; margin-top:14px;
+  }
+  .headroom-bar-fill{height:100%; background:linear-gradient(90deg,#2E9E77,var(--accent)); border-radius:99px; transition:width .4s ease;}
+  .headroom-labels{display:flex; justify-content:space-between; font-size:11px; color:var(--ink-soft); margin-top:6px;}
+
+  /* ---------- sensitivity sliders ---------- */
+  .slider-row{margin-bottom:16px;}
+  .slider-row .slabel{
+    display:flex; justify-content:space-between; font-size:12.5px; font-weight:700; color:var(--primary); margin-bottom:8px;
+  }
+  .slider-row .slabel .sval{color:var(--accent); direction:ltr;}
+  .slider-row input[type=range]{
+    width:100%; -webkit-appearance:none; height:5px; border-radius:99px; background:var(--line); outline:none;
+  }
+  .slider-row input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:20px; height:20px; border-radius:50%; background:var(--primary);
+    cursor:pointer; border:3px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,.25);
+  }
+  .slider-row input[type=range]::-moz-range-thumb{
+    width:20px; height:20px; border-radius:50%; background:var(--primary); cursor:pointer; border:3px solid #fff;
+  }
+
+  /* ---------- charts ---------- */
+  .chart-box{margin-bottom:18px;}
+  .chart-box h3{font-size:13.5px; margin:0 0 4px; color:var(--primary);}
+  .chart-box .chart-sub{font-size:11.5px; color:var(--ink-soft); margin:0 0 10px; line-height:1.6;}
+  .chart-legend{display:flex; gap:16px; margin-top:8px; flex-wrap:wrap;}
+  .chart-legend span{font-size:11.5px; color:var(--ink-soft); display:flex; align-items:center; gap:6px; font-weight:600;}
+  .chart-legend .sw{width:14px; height:3px; border-radius:2px; display:inline-block;}
+
+  /* ---------- fund page ---------- */
+  .fund-flow{
+    display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:18px;
+  }
+  .fund-node{
+    flex:1; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 10px; text-align:center;
+  }
+  .fund-node .lab{font-size:11px; color:var(--ink-soft); font-weight:700; margin-bottom:4px;}
+  .fund-node .val{font-size:14px; font-weight:800; color:var(--primary); direction:ltr;}
+  .fund-arrow{color:var(--line); font-size:16px;}
+
+  /* ---------- assumptions page ---------- */
+  .assump-table{width:100%; border-collapse:collapse; font-size:12.5px; margin-bottom:4px;}
+  .assump-table th{
+    text-align:right; font-size:11px; color:var(--ink-soft); font-weight:800; padding:7px 6px; border-bottom:2px solid var(--line);
+  }
+  .assump-table td{padding:8px 6px; border-bottom:1px solid var(--line); line-height:1.6;}
+  .assump-table td:first-child{font-weight:700; color:var(--primary); white-space:nowrap;}
+  .tag-input{background:#E7F3EC; color:#1F5E42; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px; display:inline-block;}
+  .tag-calc{background:#F8F1DE; color:#8A6A1F; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px; display:inline-block;}
+  .tag-simplify{background:#F1E6E6; color:#8A3B3B; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px; display:inline-block;}
+
+  .prototype-banner{
+    background:#FBF6E8; border:1px solid #EBDCA6; border-radius:12px; padding:10px 14px;
+    font-size:11.5px; color:#7A6520; line-height:1.7; margin-bottom:18px;
+  }
+  .warn-box{
+    background:#FBEAE6; color:var(--danger); border-radius:10px; padding:10px 12px;
+    font-size:12.5px; font-weight:600; line-height:1.6; margin-bottom:14px;
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <nav class="topnav" id="topnav">
+    <div class="navbrand"><span class="dot"></span>جسر التملك</div>
+    <button class="navbtn active" data-page="pageHome" onclick="showPage('pageHome')">الرئيسية</button>
+    <button class="navbtn" data-page="pageBeneficiary" onclick="showPage('pageBeneficiary')">المستفيد</button>
+    <button class="navbtn" data-page="pageDeveloper" onclick="showPage('pageDeveloper')">المطور</button>
+    <button class="navbtn" data-page="pageFund" onclick="showPage('pageFund')">جسر / الصندوق</button>
+    <button class="navbtn" data-page="pageDeveloper" onclick="showPage('pageDeveloper','devComparison')">مقارنة السيناريوهات</button>
+    <button class="navbtn" data-page="pageAssumptions" onclick="showPage('pageAssumptions')">الافتراضات</button>
+  </nav>
+
+  <!-- ============ HOME ============ -->
+  <div class="page active" id="pageHome">
+    <div class="page-wrap wide">
+      <div class="page-head">
+        <h1>ثلاث زوايا لقصة واحدة</h1>
+        <p>جسر التملك يغطي فجوة تملّك المستفيد، ويساعد المطور على تسريع البيع وتحرير رأس المال، ويحقق للصندوق عائدًا محسوبًا مقابل رأس المال المستخدم. اختر الزاوية التي تريد استكشافها.</p>
+      </div>
+      <div class="persona-grid">
+        <div class="persona-card" onclick="showPage('pageBeneficiary')">
+          <div class="emoji-badge">🏠</div>
+          <h3>المستفيد</h3>
+          <p>هل أقدر أصل لهذا البيت، وكيف أتملّكه بالكامل مع الوقت؟</p>
+          <div class="go">احسب فجوة تملكك ‹</div>
+        </div>
+        <div class="persona-card" onclick="showPage('pageDeveloper')">
+          <div class="emoji-badge">🏗️</div>
+          <h3>المطور العقاري</h3>
+          <p>هل يسرّع جسر التصريف والتحصيل، ويحسّن كفاءة رأس المال؟</p>
+          <div class="go">حلّل مشروعك ‹</div>
+        </div>
+        <div class="persona-card" onclick="showPage('pageFund')">
+          <div class="emoji-badge">💠</div>
+          <h3>جسر / الصندوق</h3>
+          <p>كم رأس المال المطلوب، وما العائد المحسوب عليه؟</p>
+          <div class="go">اعرض اقتصاديات الصندوق ‹</div>
+        </div>
+      </div>
+      <div class="prototype-banner" style="margin-top:20px;">
+        هذا نموذج أولي لأغراض سكنثون والمحاكاة المالية. النتائج تقديرية وتعتمد على الافتراضات المدخلة، ولا تمثل عرضًا استثماريًا أو تمويليًا أو موافقة تنظيمية.
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ BENEFICIARY (existing flow, untouched internals) ============ -->
+  <div class="page" id="pageBeneficiary">
+    <div class="app" style="min-height:auto;">
+    <div class="topbar" style="padding:14px 22px 8px;">
+      <div class="brand" style="font-size:12.5px; color:var(--ink-soft);">مسار المستفيد</div>
+      <div class="steps">
+        <span id="dot1" class="on"></span>
+        <span id="dot2"></span>
+        <span id="dot3"></span>
+      </div>
+    </div>
+  <section class="screen active" id="screen1">
+    <div class="hero-wrap">
+
+      <div>
+        <div class="hero-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 11L12 4l9 7"/>
+            <path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/>
+          </svg>
+        </div>
+        <h1>نسد فجوة تملكك، وتشتري نصيبنا تدريجيًا حتى تملك بيتك بالكامل.</h1>
+        <p class="lede">
+          إذا كان سعر الوحدة أكبر من قدرتك التمويلية، يغطي «جسر التملك» الفرق مقابل حصة ملكية مؤقتة في الوحدة — لا تحتاج لتمويل كامل السعر، وتشتري حصتنا رويدًا رويدًا حتى تصل إلى ملكية 100%.
+        </p>
+      </div>
+
+      <div class="mini-flow">
+        <div class="mini-step">
+          <div class="icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21V9h6v12M3 21h18M5 21V7l7-4 7 4v14"/></svg>
+          </div>
+          <span>قيمة الوحدة وتمويلك</span>
+        </div>
+        <div class="mini-arrow">‹</div>
+        <div class="mini-step">
+          <div class="icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M5 8h14M5 16h14"/></svg>
+          </div>
+          <span>نغطي الفجوة بحصة مؤقتة</span>
+        </div>
+        <div class="mini-arrow">‹</div>
+        <div class="mini-step">
+          <div class="icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 6L9 17l-5-5"/></svg>
+          </div>
+          <span>تشتري حصتنا تدريجيًا</span>
+        </div>
+      </div>
+
+      <div class="example-chip">
+        <b>مثال:</b> وحدة بقيمة 1,000,000 ريال، تمويلك المتاح 750,000 ريال → فجوة 250,000 ريال يغطيها جسر التملك مقابل ملكية 25% مؤقتة.
+      </div>
+
+    </div>
+
+    <button class="btn btn-primary" onclick="goTo(2)">احسب فجوة التملك</button>
+    <div class="footnote">نموذج أولي لمسابقة سكنثون 2026 — الحلول التمويلية</div>
+  </section>
+
+  <!-- ============ SCREEN 2 — الإدخال ============ -->
+  <section class="screen" id="screen2">
+    <div class="eyebrow">الخطوة 1 من 2</div>
+    <h1 style="font-size:22px;">أدخل بيانات الوحدة</h1>
+    <p class="lede" style="margin-bottom:20px;">نحتاج فقط لرقمين لحساب فجوة تملكك.</p>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <div class="field">
+      <label for="propertyValue">قيمة الوحدة السكنية</label>
+      <div class="input-wrap">
+        <input type="text" inputmode="numeric" id="propertyValue" placeholder="مثال: 1,000,000">
+        <span class="unit">ريال</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="financing">التمويل المتاح لك</label>
+      <div class="input-wrap">
+        <input type="text" inputmode="numeric" id="financing" placeholder="مثال: 750,000">
+        <span class="unit">ريال</span>
+      </div>
+      <div class="help">إجمالي ما تستطيع دفعه وتمويله من البنك لشراء الوحدة، قبل مساهمة جسر التملك.</div>
+    </div>
+
+    <div class="form-spacer"></div>
+
+    <button class="btn btn-primary" id="calcBtn" onclick="handleCalculate()">احسب</button>
+    <button class="btn-text" onclick="goTo(1)">رجوع</button>
+  </section>
+
+  <!-- ============ SCREEN 3 — النتيجة ============ -->
+  <section class="screen" id="screen3">
+    <div class="eyebrow">الخطوة 2 من 2</div>
+    <h1 style="font-size:22px; margin-bottom:16px;">فجوة تملكك ونسب الملكية</h1>
+
+    <div class="result-card">
+      <div class="row-line">
+        <span class="k">قيمة الوحدة</span>
+        <span class="v" id="rPropertyValue">—</span>
+      </div>
+      <div class="row-line">
+        <span class="k">التمويل المتاح</span>
+        <span class="v" id="rFinancing">—</span>
+      </div>
+      <div class="row-line gap">
+        <span class="k">فجوة التملك</span>
+        <span class="v" id="rGap">—</span>
+      </div>
+      <div class="row-line contrib">
+        <span class="k">مساهمة جسر التملك</span>
+        <span class="v" id="rContribution">—</span>
+      </div>
+    </div>
+
+    <div class="split-card">
+      <div class="split-title">نسب الملكية عند الشراء</div>
+      <div class="bar-track">
+        <div class="bar-seg seg-buyer" id="barBuyer" style="width:0%"></div>
+        <div class="bar-seg seg-fund" id="barFund" style="width:0%"></div>
+      </div>
+      <div class="legend">
+        <div class="legend-item">
+          <span class="lab"><span class="dot dot-buyer"></span>نسبة ملكيتك</span>
+          <div class="pct" id="rBuyerPct">—</div>
+        </div>
+        <div class="legend-item">
+          <span class="lab"><span class="dot dot-fund"></span>نسبة ملكية الصندوق</span>
+          <div class="pct" id="rFundPct">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="path-card" id="pathCard">
+      <h3>كيف تصل إلى ملكية 100%؟</h3>
+      <p id="pathText"></p>
+    </div>
+
+    <div class="schedule-card" id="scheduleCard">
+      <h3>جدول الدفعات المتوقعة</h3>
+      <p class="sub">دفعات شراء حصة جسر التملك سنة بسنة، محسوبة على القيمة السوقية المتوقعة للوحدة في كل سنة.</p>
+
+      <div class="tabs">
+        <div class="tab" data-scenario="conservative" onclick="selectScenario('conservative')">متحفظ</div>
+        <div class="tab active" data-scenario="base" onclick="selectScenario('base')">الأساسي</div>
+        <div class="tab" data-scenario="optimistic" onclick="selectScenario('optimistic')">المتفائل</div>
+      </div>
+      <div class="assumption-line" id="assumptionLine"></div>
+
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="lab">أول دفعة شهرية (سنة 1)</div>
+          <div class="val" id="statFirstMonthly">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="lab">آخر دفعة شهرية (سنة الاكتمال)</div>
+          <div class="val" id="statLastMonthly">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="lab">إجمالي المدفوع لشراء الحصة</div>
+          <div class="val" id="statTotal">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="lab">سنوات حتى الملكية الكاملة</div>
+          <div class="val" id="statYears">—</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="sched">
+          <thead>
+            <tr>
+              <th>السنة</th>
+              <th>قيمة الوحدة المتوقعة</th>
+              <th>الدفعة السنوية</th>
+              <th>الدفعة الشهرية</th>
+              <th>ملكية الصندوق المتبقية</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </div>
+
+      <div class="schedule-empty" id="scheduleEmpty" style="display:none;">
+        تمويلك يغطي كامل قيمة الوحدة — لا توجد حصة للصندوق ليُعرض لها جدول شراء.
+      </div>
+
+      <div class="schedule-note">
+        السيناريوهات الثلاثة مأخوذة كما هي من النموذج المالي المرفق (نمو القيمة العقارية ومدة الشراء لكل سيناريو). الأرقام توضيحية وليست وعدًا أو التزامًا بعائد أو مدة محددة.
+      </div>
+    </div>
+
+    <div class="disclaimer">
+      هذا نموذج أولي (Prototype) لأغراض العرض في سكنثون 2026. الأرقام أعلاه توضيحية بناءً على المدخلات المُدخلة، والأهلية النهائية وآلية التقييم والشراء التدريجي تخضع للتحقق القانوني والتنظيمي قبل التطبيق الفعلي.
+    </div>
+
+    <button class="btn btn-primary" id="applyBtn" onclick="handleApply()">أرغب في التقديم</button>
+    <div class="confirm-box" id="confirmBox">
+      شكرًا لاهتمامك بجسر التملك. هذا نموذج أولي لأغراض العرض في سكنثون 2026، والتقديم الفعلي لبرنامج جسر التملك غير متاح حاليًا.
+    </div>
+    <button class="btn-text" onclick="resetToScreen2()">إعادة الحساب</button>
+  </section>
+
+    </div>
+  </div>
+  <!-- ============ /BENEFICIARY ============ -->
+
+  <!-- ============ DEVELOPER ============ -->
+  <div class="page" id="pageDeveloper">
+    <div class="page-wrap wide">
+      <div class="page-head">
+        <h1>تحليل المطور العقاري</h1>
+        <p>قارن بيع مشروعك بالطريقة التقليدية مقابل بيع جزء من المخزون عبر جسر التملك — الأثر على التصريف، التدفقات النقدية، وكفاءة رأس المال.</p>
+      </div>
+
+      <div class="panel">
+        <h2>سيناريوهات جاهزة</h2>
+        <p class="panel-sub">كل سيناريو يعبّئ الافتراضات تلقائيًا — ويمكنك تعديل أي حقل بعده.</p>
+        <div class="preset-row">
+          <button class="preset-btn" data-preset="fast" onclick="applyPreset('fast')">مشروع سريع البيع</button>
+          <button class="preset-btn active" data-preset="normal" onclick="applyPreset('normal')">مشروع متوسط</button>
+          <button class="preset-btn" data-preset="slow" onclick="applyPreset('slow')">مخزون بطيء الحركة</button>
+        </div>
+
+        <div class="group-title">خصائص المشروع</div>
+        <div class="fieldgrid cols2">
+          <div class="field"><label>عدد الوحدات السكنية</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_units"><span class="unit">وحدة</span></div></div>
+          <div class="field"><label>متوسط سعر بيع الوحدة</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_avgPrice"><span class="unit">ريال</span></div></div>
+          <div class="field"><label>تكلفة الأرض</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_landCost"><span class="unit">ريال</span></div></div>
+          <div class="field"><label>تكلفة الإنشاء</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_constructionCost"><span class="unit">ريال</span></div></div>
+          <div class="field"><label>التكاليف غير المباشرة (تصميم، رسوم...)</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_softCosts"><span class="unit">ريال</span></div></div>
+          <div class="field"><label>تكاليف أخرى</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_otherCosts"><span class="unit">ريال</span></div></div>
+          <div class="field"><label>مدة التطوير (من البدء للتسليم)</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_devPeriodMonths"><span class="unit">شهر</span></div></div>
+          <div class="field"><label>بداية طرح البيع على المخطط</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_salesLaunchMonth"><span class="unit">شهر</span></div></div>
+        </div>
+
+        <div class="group-title">افتراضات البيع التقليدي</div>
+        <div class="fieldgrid cols2">
+          <div class="field"><label>معدل الامتصاص البيعي الشهري</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_monthlyAbsorption"><span class="unit">وحدة/شهر</span></div></div>
+          <div class="field"><label>نسبة الدفعة عند الحجز (والباقي عند التسليم)</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_depositPct"><span class="unit">%</span></div></div>
+          <div class="field"><label>نسبة تكلفة التسويق من التحصيلات</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_marketingPct"><span class="unit">%</span></div></div>
+        </div>
+
+        <div class="group-title">تمويل المطور</div>
+        <div class="fieldgrid cols2">
+          <div class="field"><label>نسبة حقوق ملكية المطور من التمويل</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_equityPct"><span class="unit">%</span></div></div>
+          <div class="field"><label>معدل تكلفة التمويل السنوي</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_interestRateAnnual"><span class="unit">%</span></div></div>
+          <div class="field"><label>معدل العائد المستهدف (للخصم / NPV)</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_hurdleRateAnnual"><span class="unit">%</span></div></div>
+        </div>
+
+        <div class="group-title">افتراضات جسر التملك</div>
+        <div class="fieldgrid cols2">
+          <div class="field"><label>نسبة المخزون المخصصة لجسر</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_jisrSharePct"><span class="unit">%</span></div></div>
+          <div class="field"><label>الخصم الممنوح لجسر</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_jisrDiscountPct"><span class="unit">%</span></div></div>
+          <div class="field"><label>شهر التزام جسر بالشراء</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_jisrCommitmentMonth"><span class="unit">شهر</span></div></div>
+          <div class="field"><label>نسبة الدفعة عند الالتزام (والباقي عند التسليم)</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="d_jisrDepositPct"><span class="unit">%</span></div></div>
+        </div>
+
+        <div class="error-msg" id="devErrorMsg" style="margin-top:16px;"></div>
+        <button class="btn btn-primary" style="margin-top:6px;" onclick="runDeveloperModel()">شاهد المقارنة</button>
+      </div>
+
+      <div id="devResultsWrap" style="display:none;">
+
+        <div class="kpi-strip" id="kpiStrip"></div>
+
+        <div class="insight-box" id="insightBox"></div>
+
+        <div class="panel" id="devComparison">
+          <h2>مقارنة السيناريوهات</h2>
+          <p class="panel-sub">بدون جسر التملك مقابل مع جسر التملك — بنفس افتراضات المشروع أعلاه.</p>
+          <div class="dash-scroll">
+            <table class="dash-table" id="dashTable"></table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>أقصى خصم اقتصادي لجسر</h2>
+          <p class="panel-sub">أقصى خصم يمكن للمطور منحه على وحدات جسر مع بقاء العائد الداخلي مساويًا أو أعلى من عائد البيع التقليدي — يُحل حسابيًا من النموذج نفسه، وليس رقمًا ثابتًا.</p>
+          <div class="breakeven-grid">
+            <div class="be-box"><div class="lab">العائد بدون جسر</div><div class="val" id="beNoJisr">—</div></div>
+            <div class="be-box"><div class="lab">العائد مع جسر (الخصم الحالي)</div><div class="val" id="beWithJisr">—</div></div>
+            <div class="be-box highlight"><div class="lab">أقصى خصم اقتصادي</div><div class="val" id="beMaxDiscount">—</div></div>
+            <div class="be-box"><div class="lab">هامش الخصم المتبقي</div><div class="val" id="beHeadroom">—</div></div>
+          </div>
+          <div class="headroom-bar-track"><div class="headroom-bar-fill" id="headroomBar" style="width:0%"></div></div>
+          <div class="headroom-labels"><span>0%</span><span id="beNote"></span><span>الحد الأقصى للبحث: 50%</span></div>
+        </div>
+
+        <div class="panel">
+          <h2>حساسية سريعة</h2>
+          <p class="panel-sub">حرّك أي مؤشر لترى أثره الفوري على النتائج أعلاه — دون تعديل النموذج الرئيسي.</p>
+          <div class="slider-row">
+            <div class="slabel"><span>نسبة مخزون جسر</span><span class="sval" id="sv_jisrSharePct">40%</span></div>
+            <input type="range" id="s_jisrSharePct" min="0" max="100" step="5" value="40" oninput="onSensitivityChange()">
+          </div>
+          <div class="slider-row">
+            <div class="slabel"><span>خصم جسر</span><span class="sval" id="sv_jisrDiscountPct">5%</span></div>
+            <input type="range" id="s_jisrDiscountPct" min="0" max="20" step="0.5" value="5" oninput="onSensitivityChange()">
+          </div>
+          <div class="slider-row">
+            <div class="slabel"><span>معدل الامتصاص التقليدي</span><span class="sval" id="sv_monthlyAbsorption">4 وحدة/شهر</span></div>
+            <input type="range" id="s_monthlyAbsorption" min="1" max="20" step="1" value="4" oninput="onSensitivityChange()">
+          </div>
+          <div class="slider-row">
+            <div class="slabel"><span>معدل تكلفة التمويل</span><span class="sval" id="sv_interestRateAnnual">8%</span></div>
+            <input type="range" id="s_interestRateAnnual" min="0" max="20" step="0.5" value="8" oninput="onSensitivityChange()">
+          </div>
+          <div class="dash-scroll">
+            <table class="dash-table" id="sensTable"></table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="chart-box">
+            <h3>التدفق النقدي التراكمي للمشروع</h3>
+            <p class="chart-sub">يوضح توقيت تعافي التكلفة — كل ما بكّر المنحنى بالعبور فوق الصفر، قلّت مدة تجميد رأس المال.</p>
+            <div id="chartCashflow"></div>
+            <div class="chart-legend">
+              <span><i class="sw" style="background:#9AA39C"></i>بدون جسر</span>
+              <span><i class="sw" style="background:#C68A2E"></i>مع جسر</span>
+            </div>
+          </div>
+          <div class="chart-box">
+            <h3>المخزون غير المباع</h3>
+            <p class="chart-sub">عدد الوحدات المتبقية شهريًا.</p>
+            <div id="chartInventory"></div>
+            <div class="chart-legend">
+              <span><i class="sw" style="background:#9AA39C"></i>بدون جسر</span>
+              <span><i class="sw" style="background:#C68A2E"></i>مع جسر</span>
+            </div>
+          </div>
+          <div class="chart-box">
+            <h3>العائد الداخلي مقابل خصم جسر</h3>
+            <p class="chart-sub">نقطة التقاطع مع الخط الأفقي تمثّل تقريبًا أقصى خصم اقتصادي.</p>
+            <div id="chartBreakeven"></div>
+            <div class="chart-legend">
+              <span><i class="sw" style="background:#C68A2E"></i>العائد مع جسر</span>
+              <span><i class="sw" style="background:#9AA39C"></i>العائد التقليدي (مرجع)</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+  <!-- ============ /DEVELOPER ============ -->
+
+  <!-- ============ FUND ============ -->
+  <div class="page" id="pageFund">
+    <div class="page-wrap">
+      <div class="page-head">
+        <h1>اقتصاديات جسر / الصندوق</h1>
+        <p>نفس السيناريوهات الثلاثة المستخدمة في شاشة المستفيد — هنا من زاوية الصندوق: كم يقدّم، ومتى يستعيده، وبأي عائد محسوب.</p>
+      </div>
+
+      <div class="panel">
+        <h2>مثال توضيحي</h2>
+        <p class="panel-sub">بنفس مثال المستفيد الافتراضي: وحدة بقيمة 1,000,000 ريال، مساهمة الصندوق 250,000 ريال (25%).</p>
+        <div class="fund-flow">
+          <div class="fund-node"><div class="lab">رأس المال المقدم</div><div class="val">250,000 ريال</div></div>
+          <div class="fund-arrow">‹</div>
+          <div class="fund-node"><div class="lab">حصة مؤقتة</div><div class="val">25%</div></div>
+          <div class="fund-arrow">‹</div>
+          <div class="fund-node"><div class="lab">استرداد تدريجي</div><div class="val">حتى 0%</div></div>
+        </div>
+
+        <div class="tabs">
+          <div class="tab" data-scenario="conservative" onclick="selectFundScenario('conservative')">متحفظ</div>
+          <div class="tab active" data-scenario="base" onclick="selectFundScenario('base')">الأساسي</div>
+          <div class="tab" data-scenario="optimistic" onclick="selectFundScenario('optimistic')">المتفائل</div>
+        </div>
+        <div class="assumption-line" id="fundAssumptionLine"></div>
+
+        <div class="stat-grid">
+          <div class="stat-box"><div class="lab">رأس المال المسترد إجمالًا</div><div class="val" id="fundTotalReturned">—</div></div>
+          <div class="stat-box"><div class="lab">مضاعف رأس المال (MOIC)</div><div class="val" id="fundMOIC">—</div></div>
+          <div class="stat-box"><div class="lab">العائد السنوي المحسوب (IRR)</div><div class="val" id="fundIRR">—</div></div>
+          <div class="stat-box"><div class="lab">مدة الاسترداد الكاملة</div><div class="val" id="fundYears">—</div></div>
+        </div>
+        <div class="insight-box" style="margin-top:4px; margin-bottom:0;">
+          <b>كيف يتحقق هذا العائد؟</b> الصندوق لا يفرض هامشًا إضافيًا — عائده المحسوب هنا ناتج فقط عن إعادة شراء المستفيد لحصته على القيمة السوقية المستقبلية للوحدة، ولذلك يقترب العائد من معدل نمو قيمة العقار المفترض في كل سيناريو. هذا رقم محسوب من النموذج، وليس هدف عائد مفترض مسبقًا.
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>حجم التجربة الاسترشادية (Pilot)</h2>
+        <div class="fieldgrid cols2">
+          <div class="field"><label>عدد الأسر المستهدفة</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="f_households" value="100"><span class="unit">أسرة</span></div></div>
+          <div class="field"><label>متوسط مساهمة الصندوق لكل أسرة</label>
+            <div class="input-wrap"><input type="text" inputmode="numeric" id="f_avgContribution" value="250,000"><span class="unit">ريال</span></div></div>
+        </div>
+        <button class="btn btn-ghost" style="margin-top:16px;" onclick="calcFundPilot()">احسب رأس المال المطلوب</button>
+        <div class="insight-box" id="fundPilotResult" style="margin-top:14px; display:none;"></div>
+      </div>
+    </div>
+  </div>
+  <!-- ============ /FUND ============ -->
+
+  <!-- ============ ASSUMPTIONS ============ -->
+  <div class="page" id="pageAssumptions">
+    <div class="page-wrap wide">
+      <div class="page-head">
+        <h1>الافتراضات ومصادرها</h1>
+        <p>كل رقم في هذا النموذج إما مُدخل من المستخدم، محسوب من الافتراضات، أو تبسيط مُتعمّد لأغراض النموذج الأولي. هذه الصفحة توثّق الفرق بوضوح.</p>
+      </div>
+
+      <div class="warn-box">
+        هذا نموذج أولي لأغراض المحاكاة. لا يمثّل موافقة تنظيمية من ساما أو الهيئة العامة للعقار أو أي جهة، ولا عائدًا أو توفيرًا مضمونًا. الهيكل القانوني والتنظيمي (تسجيل الملكية المشتركة، موافقة الممول العقاري، هيكل الصندوق/SPV، حماية المستفيد عند التعثر، وآلية التقييم) لا يزال يحتاج تحققًا قانونيًا وتنظيميًا كاملًا.
+      </div>
+
+      <div class="panel">
+        <h2>مسار المستفيد</h2>
+        <table class="assump-table">
+          <tr><th>البند</th><th>القيمة</th><th>النوع</th></tr>
+          <tr><td>نسب الملكية الابتدائية</td><td>= التمويل المتاح ÷ قيمة الوحدة</td><td><span class="tag-calc">محسوب</span></td></tr>
+          <tr><td>مساهمة جسر</td><td>= فجوة التملك بالضبط</td><td><span class="tag-calc">محسوب</span></td></tr>
+          <tr><td>سيناريوهات نمو القيمة العقارية</td><td>0% / 3% / 5% سنويًا</td><td><span class="tag-input">افتراض من النموذج المالي المرفق</span></td></tr>
+          <tr><td>مدة شراء الحصة</td><td>20 / 15 / 10 سنة</td><td><span class="tag-input">افتراض من النموذج المالي المرفق</span></td></tr>
+          <tr><td>آلية إعادة الشراء</td><td>نسبة ثابتة كل سنة، بسعر التقييم السوقي وقتها</td><td><span class="tag-input">افتراض تصميم</span></td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>محرك المطور — الافتراضات والتبسيطات</h2>
+        <table class="assump-table">
+          <tr><th>البند</th><th>الطريقة</th><th>النوع</th></tr>
+          <tr><td>توزيع تكلفة الإنشاء</td><td>خطي بالتساوي على مدة التطوير</td><td><span class="tag-simplify">تبسيط</span></td></tr>
+          <tr><td>جدول تحصيل المبيعات التقليدية</td><td>دفعتان فقط: عند الحجز وعند التسليم</td><td><span class="tag-simplify">تبسيط</span></td></tr>
+          <tr><td>بيع جسر</td><td>صفقة مجمّعة عند الالتزام، بدفعتين (التزام + تسليم)</td><td><span class="tag-input">افتراض المستخدم</span></td></tr>
+          <tr><td>سحب التمويل</td><td>تناسبي بين الدين وحقوق الملكية حسب النسبة المستهدفة، حتى سقف تسهيل الدين</td><td><span class="tag-simplify">تبسيط</span></td></tr>
+          <tr><td>سداد الدين</td><td>أولوية للدين من أي فائض نقدي قبل أي توزيع لحقوق الملكية</td><td><span class="tag-simplify">تبسيط</span></td></tr>
+          <tr><td>تكلفة التسويق</td><td>نسبة من التحصيلات التقليدية فقط (ليس مبيعات جسر المجمّعة)</td><td><span class="tag-simplify">تبسيط</span></td></tr>
+          <tr><td>العائد الداخلي (IRR)</td><td>حل عددي (بحث ثنائي) على التدفقات الشهرية الفعلية</td><td><span class="tag-calc">محسوب</span></td></tr>
+          <tr><td>أقصى خصم اقتصادي لجسر</td><td>حل عددي ديناميكي يساوي بين عائد جسر والعائد التقليدي</td><td><span class="tag-calc">محسوب</span></td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>اقتصاديات الصندوق</h2>
+        <table class="assump-table">
+          <tr><th>البند</th><th>الطريقة</th><th>النوع</th></tr>
+          <tr><td>عائد الصندوق (IRR)</td><td>محسوب من نفس جدول شراء حصة المستفيد — دون هدف عائد مفترض مسبقًا</td><td><span class="tag-calc">محسوب</span></td></tr>
+          <tr><td>احتياطي التعثر/الخدمة</td><td>غير مُدرج في هذا النموذج الأولي (كان في النموذج المالي الأصلي كخصم داخلي لا يؤثر على ما يدفعه المستفيد)</td><td><span class="tag-simplify">تبسيط</span></td></tr>
+        </table>
+      </div>
+
+      <div class="prototype-banner">
+        هذا نموذج أولي لأغراض سكنثون والمحاكاة المالية. النتائج تقديرية وتعتمد على الافتراضات المدخلة، ولا تمثل عرضًا استثماريًا أو تمويليًا أو موافقة تنظيمية.
+      </div>
+    </div>
+  </div>
+  <!-- ============ /ASSUMPTIONS ============ -->
+
+</div>
+
+<script>
+  // ---------- helpers ----------
+  const arabicIndicMap = {'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','٬':',','،':','};
+
+  function toWesternDigits(str){
+    return String(str).replace(/[٠-٩٬،]/g, ch => arabicIndicMap[ch] ?? ch);
+  }
+
+  function parseNumber(raw){
+    if(raw === null || raw === undefined) return NaN;
+    let s = toWesternDigits(raw);
+    const negative = /^\s*-/.test(s);
+    s = s.replace(/[^\d.]/g,'');
+    if(s === '') return NaN;
+    const val = parseFloat(s);
+    return negative ? -val : val;
+  }
+
+  function formatSAR(n){
+    return Math.round(n).toLocaleString('en-US');
+  }
+
+  function formatLiveInput(el){
+    el.addEventListener('input', () => {
+      const caretAtEnd = el.selectionStart === el.value.length;
+      const num = parseNumber(el.value);
+      if(isNaN(num)){ el.value = toWesternDigits(el.value).replace(/[^\d]/g,''); return; }
+      el.value = Math.floor(num).toLocaleString('en-US');
+      if(caretAtEnd) el.setSelectionRange(el.value.length, el.value.length);
+    });
+  }
+  formatLiveInput(document.getElementById('propertyValue'));
+  formatLiveInput(document.getElementById('financing'));
+
+  // ---------- core calculation ----------
+  // Let P = قيمة الوحدة (property value), F = التمويل المتاح (financing available)
+  // 1. Validate P > 0, F >= 0
+  // 2. cappedF = min(F, P)
+  // 3. Gap = P - cappedF
+  // 4. Fund contribution = Gap
+  // 5. Buyer% = cappedF / P
+  // 6. Fund% = Gap / P = 1 - Buyer%
+  function computeSplit(P, F){
+    if(!isFinite(P) || P <= 0){
+      return { valid:false, message:'يرجى إدخال قيمة صحيحة لسعر الوحدة السكنية.' };
+    }
+    if(!isFinite(F) || F < 0){
+      return { valid:false, message:'يرجى إدخال قيمة صحيحة للتمويل المتاح.' };
+    }
+    const cappedF = Math.min(F, P);
+    const gap = P - cappedF;
+    const buyerPct = (cappedF / P) * 100;
+    const fundPct = 100 - buyerPct;
+    return {
+      valid:true,
+      propertyValue:P,
+      financing:F,
+      gap:gap,
+      fundContribution:gap,
+      buyerPct:buyerPct,
+      fundPct:fundPct,
+      fullyCovered: gap === 0
+    };
+  }
+
+  // ---------- navigation ----------
+  function goTo(n){
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen'+n).classList.add('active');
+    document.getElementById('dot1').classList.toggle('on', n>=1);
+    document.getElementById('dot2').classList.toggle('on', n>=2);
+    document.getElementById('dot3').classList.toggle('on', n>=3);
+    window.scrollTo(0,0);
+  }
+
+  function resetToScreen2(){
+    document.getElementById('confirmBox').classList.remove('show');
+    document.getElementById('applyBtn').style.display = 'block';
+    goTo(2);
+  }
+
+  function handleCalculate(){
+    const errBox = document.getElementById('errorMsg');
+    const P = parseNumber(document.getElementById('propertyValue').value);
+    const F = parseNumber(document.getElementById('financing').value);
+    const result = computeSplit(P, F);
+
+    if(!result.valid){
+      errBox.textContent = result.message;
+      errBox.classList.add('show');
+      return;
+    }
+    errBox.classList.remove('show');
+    renderResult(result);
+    goTo(3);
+  }
+
+  function renderResult(r){
+    document.getElementById('rPropertyValue').textContent = formatSAR(r.propertyValue) + ' ريال';
+    document.getElementById('rFinancing').textContent = formatSAR(r.financing) + ' ريال';
+    document.getElementById('rGap').textContent = formatSAR(r.gap) + ' ريال';
+    document.getElementById('rContribution').textContent = formatSAR(r.fundContribution) + ' ريال';
+    document.getElementById('rBuyerPct').textContent = r.buyerPct.toFixed(1) + '%';
+    document.getElementById('rFundPct').textContent = r.fundPct.toFixed(1) + '%';
+
+    requestAnimationFrame(() => {
+      document.getElementById('barBuyer').style.width = r.buyerPct + '%';
+      document.getElementById('barFund').style.width = r.fundPct + '%';
+    });
+
+    const pathCard = document.getElementById('pathCard');
+    const pathText = document.getElementById('pathText');
+
+    if(r.fullyCovered){
+      pathText.textContent = 'تمويلك المتاح يغطي كامل قيمة الوحدة، لذلك لا توجد فجوة تملك ولا حاجة لمساهمة جسر التملك في هذه الحالة — تملك الوحدة بنسبة 100% منذ البداية.';
+    } else {
+      pathText.textContent = 'تملك نسبة ' + r.buyerPct.toFixed(1) + '% من الوحدة عند الشراء، ثم تشتري حصة جسر التملك تدريجيًا وفق جدول ثابت، حتى تنتقل الملكية إليك بالكامل 100%. تُحسب قيمة كل دفعة بناءً على القيمة السوقية المتوقعة للوحدة في حينها — انظر جدول الدفعات أدناه.';
+    }
+
+    // keep last result around so the scenario tabs can recompute without re-navigating
+    lastResult = r;
+    renderSchedule();
+  }
+
+  // ---------- payment schedule (buyout of the fund's share, incl. appreciation) ----------
+  // Mechanism sourced from the financial model: the beneficiary buys back a fixed
+  // fraction of the fund's INITIAL ownership every year (FundPct0 / years), but each
+  // payment is priced at the property's re-appraised value that year:
+  //   PropertyValue(t) = P0 * (1+appreciation)^t
+  //   Payment(t)        = (FundPct0 / years) * PropertyValue(t)
+  // The three scenarios below are exactly the ones in the Assumptions sheet — not
+  // user-editable, since no fourth scenario or custom rate is documented.
+  const SCENARIOS = {
+    conservative: { label:'متحفظ',   appreciation:0.00, years:20, desc:'بدون نمو في القيمة العقارية' },
+    base:         { label:'الأساسي', appreciation:0.03, years:15, desc:'نمو سنوي 3% في القيمة العقارية' },
+    optimistic:   { label:'المتفائل', appreciation:0.05, years:10, desc:'نمو سنوي 5% في القيمة العقارية' }
+  };
+  let currentScenario = 'base';
+  let lastResult = null;
+
+  function computeSchedule(P0, fundPct0, scenarioKey){
+    const sc = SCENARIOS[scenarioKey];
+    const deltaShare = fundPct0 / sc.years; // fundPct0 as a fraction (0-1)
+    let remaining = fundPct0;
+    let cumulative = 0;
+    const rows = [];
+    for(let t = 1; t <= sc.years; t++){
+      const propValue = P0 * Math.pow(1 + sc.appreciation, t);
+      const payment = deltaShare * propValue;
+      cumulative += payment;
+      remaining = Math.max(0, remaining - deltaShare);
+      rows.push({
+        year:t,
+        propValue:propValue,
+        payment:payment,
+        monthly:payment/12,
+        remainingPct:remaining*100
+      });
+    }
+    return { rows, years:sc.years, totalPaid:cumulative };
+  }
+
+  function selectScenario(key){
+    currentScenario = key;
+    document.querySelectorAll('.tab').forEach(t => {
+      t.classList.toggle('active', t.dataset.scenario === key);
+    });
+    renderSchedule();
+  }
+
+  function renderSchedule(){
+    if(!lastResult) return;
+    const scheduleCard = document.getElementById('scheduleCard');
+    const emptyMsg = document.getElementById('scheduleEmpty');
+    const tableWrap = document.querySelector('#scheduleCard .table-wrap');
+    const tabs = document.querySelector('#scheduleCard .tabs');
+    const statGrid = document.querySelector('#scheduleCard .stat-grid');
+    const assumptionLine = document.getElementById('assumptionLine');
+
+    if(lastResult.fullyCovered){
+      tabs.style.display = 'none';
+      assumptionLine.style.display = 'none';
+      statGrid.style.display = 'none';
+      tableWrap.style.display = 'none';
+      emptyMsg.style.display = 'block';
+      return;
+    }
+    tabs.style.display = 'flex';
+    assumptionLine.style.display = 'block';
+    statGrid.style.display = 'grid';
+    tableWrap.style.display = 'block';
+    emptyMsg.style.display = 'none';
+
+    const sc = SCENARIOS[currentScenario];
+    assumptionLine.textContent = 'الافتراضات: ' + sc.desc + ' · مدة شراء الحصة ' + sc.years + ' سنة';
+
+    const fundPctFraction = lastResult.fundPct / 100;
+    const { rows, years, totalPaid } = computeSchedule(lastResult.propertyValue, fundPctFraction, currentScenario);
+
+    document.getElementById('statFirstMonthly').textContent = formatSAR(rows[0].monthly) + ' ريال';
+    document.getElementById('statLastMonthly').textContent = formatSAR(rows[rows.length-1].monthly) + ' ريال';
+    document.getElementById('statTotal').textContent = formatSAR(totalPaid) + ' ريال';
+    document.getElementById('statYears').textContent = years + ' سنة';
+
+    const body = document.getElementById('scheduleBody');
+    body.innerHTML = rows.map(row => (
+      '<tr>' +
+        '<td>' + row.year + '</td>' +
+        '<td>' + formatSAR(row.propValue) + '</td>' +
+        '<td>' + formatSAR(row.payment) + '</td>' +
+        '<td>' + formatSAR(row.monthly) + '</td>' +
+        '<td>' + row.remainingPct.toFixed(1) + '%</td>' +
+      '</tr>'
+    )).join('');
+  }
+
+  function handleApply(){
+    document.getElementById('confirmBox').classList.add('show');
+    document.getElementById('applyBtn').style.display = 'none';
+  }
+
+  // ============================================================
+  // PAGE NAVIGATION (app-wide shell)
+  // ============================================================
+  function showPage(pageId, anchorId){
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(pageId).classList.add('active');
+    document.querySelectorAll('.navbtn').forEach(b => b.classList.toggle('active', b.dataset.page === pageId));
+    window.scrollTo(0,0);
+    if(anchorId){
+      requestAnimationFrame(() => {
+        const el = document.getElementById(anchorId);
+        if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
+      });
+    }
+  }
+
+  // ============================================================
+  // DEVELOPER CASH-FLOW ENGINE
+  // (verbatim from the standalone engine — tested against 32
+  // assertions in Node before being pasted here unedited: IRR/NPV
+  // solvers, the monthly project engine, and the break-even solver)
+  // ============================================================
+
+  function computeIRRMonthly(cashflows) {
+    function npv(r) {
+      let total = 0;
+      for (let t = 0; t < cashflows.length; t++) {
+        const denom = Math.pow(1 + r, t);
+        if (!isFinite(denom) || denom === 0) return NaN;
+        total += cashflows[t] / denom;
+      }
+      return total;
+    }
+    const lo = -0.99, hi = 10;
+    const steps = 500;
+    let prevR = lo, prevV = npv(lo);
+    let bracket = null;
+    for (let i = 1; i <= steps; i++) {
+      const r = lo + (hi - lo) * i / steps;
+      const v = npv(r);
+      if (isFinite(v) && isFinite(prevV) && prevV * v <= 0) {
+        bracket = [prevR, r];
+        break;
+      }
+      if (isFinite(v)) { prevR = r; prevV = v; }
+    }
+    if (!bracket) return null;
+    let [a, b] = bracket;
+    let fa = npv(a);
+    for (let i = 0; i < 100; i++) {
+      const mid = (a + b) / 2;
+      const fm = npv(mid);
+      if (Math.abs(fm) < 1e-6) return mid;
+      if (fa * fm <= 0) { b = mid; } else { a = mid; fa = fm; }
+    }
+    return (a + b) / 2;
+  }
+
+  function annualizeMonthly(monthlyRate) {
+    if (monthlyRate === null || !isFinite(monthlyRate)) return null;
+    return Math.pow(1 + monthlyRate, 12) - 1;
+  }
+
+  function monthlyRateFromAnnual(annualRate) {
+    return Math.pow(1 + annualRate, 1 / 12) - 1;
+  }
+
+  function computeNPV(cashflows, annualRate) {
+    const r = monthlyRateFromAnnual(annualRate);
+    let total = 0;
+    for (let t = 0; t < cashflows.length; t++) {
+      total += cashflows[t] / Math.pow(1 + r, t);
+    }
+    return total;
+  }
+
+  function runScenario(A, withJisr) {
+    const jisrUnits = withJisr ? Math.round(A.units * A.jisrSharePct) : 0;
+    const conventionalUnitsTotal = A.units - jisrUnits;
+    const jisrUnitPrice = A.avgPrice * (1 - A.jisrDiscountPct);
+    const jisrContractValue = jisrUnits * jisrUnitPrice;
+
+    const totalDevCost = A.landCost + A.constructionCost + A.softCosts + A.otherCosts;
+    const debtFacilityCap = (1 - A.equityPct) * totalDevCost;
+    const monthlyInterestRate = monthlyRateFromAnnual(A.interestRateAnnual);
+
+    const HARD_CAP_MONTHS = 240;
+    let selloutMonthsNeeded = A.monthlyAbsorption > 0
+      ? Math.ceil(conventionalUnitsTotal / A.monthlyAbsorption)
+      : HARD_CAP_MONTHS;
+    selloutMonthsNeeded = Math.min(selloutMonthsNeeded, HARD_CAP_MONTHS);
+    const salesEndMonthEstimate = A.salesLaunchMonth + selloutMonthsNeeded;
+    const T = Math.min(
+      HARD_CAP_MONTHS,
+      Math.max(A.devPeriodMonths, salesEndMonthEstimate) + 6
+    );
+
+    const completionMonth = A.devPeriodMonths;
+    const jisrPaymentMonth = Math.max(completionMonth, A.jisrCommitmentMonth);
+
+    let conventionalRemaining = conventionalUnitsTotal;
+    let jisrRemaining = jisrUnits;
+
+    const unleveredCF = new Array(T + 1).fill(0);
+    const collections = new Array(T + 1).fill(0);
+    const costs = new Array(T + 1).fill(0);
+    const inventoryByMonth = new Array(T + 1).fill(0);
+    const unitsSoldByMonth = new Array(T + 1).fill(0);
+
+    let pendingCompletionRevenue = 0;
+
+    for (let m = 0; m <= T; m++) {
+      let landSpend = (m === 0) ? A.landCost : 0;
+      let constructionSpend = (m >= 1 && m <= A.devPeriodMonths) ? A.constructionCost / A.devPeriodMonths : 0;
+      let softSpend = (m >= 1 && m <= A.devPeriodMonths) ? A.softCosts / A.devPeriodMonths : 0;
+      let otherSpend = (m >= 1 && m <= A.devPeriodMonths) ? A.otherCosts / A.devPeriodMonths : 0;
+
+      let soldThisMonth = 0;
+      if (m >= A.salesLaunchMonth && conventionalRemaining > 0) {
+        soldThisMonth = Math.min(A.monthlyAbsorption, conventionalRemaining);
+        conventionalRemaining -= soldThisMonth;
+      }
+      unitsSoldByMonth[m] += soldThisMonth;
+
+      let conventionalCollected = 0;
+      if (soldThisMonth > 0) {
+        if (m < completionMonth) {
+          conventionalCollected += A.depositPct * A.avgPrice * soldThisMonth;
+          pendingCompletionRevenue += A.completionPct * A.avgPrice * soldThisMonth;
+        } else {
+          conventionalCollected += A.avgPrice * soldThisMonth;
+        }
+      }
+      if (m === completionMonth && pendingCompletionRevenue > 0) {
+        conventionalCollected += pendingCompletionRevenue;
+        pendingCompletionRevenue = 0;
+      }
+
+      let jisrCollected = 0;
+      if (withJisr && jisrRemaining > 0 && m === A.jisrCommitmentMonth) {
+        jisrCollected += A.jisrDepositPct * jisrContractValue;
+        jisrRemaining = 0;
+        unitsSoldByMonth[m] += jisrUnits;
+      }
+      if (withJisr && jisrUnits > 0 && m === jisrPaymentMonth) {
+        jisrCollected += A.jisrCompletionPct * jisrContractValue;
+      }
+
+      const marketingSpend = A.marketingPct * conventionalCollected;
+
+      const monthCollections = conventionalCollected + jisrCollected;
+      const monthCosts = landSpend + constructionSpend + softSpend + otherSpend + marketingSpend;
+
+      collections[m] = monthCollections;
+      costs[m] = monthCosts;
+      unleveredCF[m] = monthCollections - monthCosts;
+      inventoryByMonth[m] = conventionalRemaining + jisrRemaining;
+    }
+
+    const equityCF = new Array(T + 1).fill(0);
+    const debtBalanceByMonth = new Array(T + 1).fill(0);
+    const interestByMonth = new Array(T + 1).fill(0);
+    let debtBalance = 0;
+
+    for (let m = 0; m <= T; m++) {
+      const interest = debtBalance * monthlyInterestRate;
+      const netNeed = -unleveredCF[m] + interest;
+      if (netNeed > 0) {
+        const debtShareOfNeed = netNeed * (1 - A.equityPct);
+        const debtRoom = Math.max(0, debtFacilityCap - debtBalance);
+        const debtDraw = Math.min(debtShareOfNeed, debtRoom);
+        debtBalance += debtDraw;
+        const equityDraw = netNeed - debtDraw;
+        equityCF[m] = -equityDraw;
+      } else {
+        const surplus = -netNeed;
+        const debtRepay = Math.min(surplus, debtBalance);
+        debtBalance -= debtRepay;
+        equityCF[m] = surplus - debtRepay;
+      }
+      interestByMonth[m] = interest;
+      debtBalanceByMonth[m] = debtBalance;
+    }
+
+    const projectIRRMonthly = computeIRRMonthly(unleveredCF);
+    const projectIRRAnnual = annualizeMonthly(projectIRRMonthly);
+    const equityIRRMonthly = computeIRRMonthly(equityCF);
+    const equityIRRAnnual = annualizeMonthly(equityIRRMonthly);
+
+    const totalProfit = unleveredCF.reduce((a, b) => a + b, 0);
+    const totalRevenue = collections.reduce((a, b) => a + b, 0);
+    const totalCosts = costs.reduce((a, b) => a + b, 0);
+    const developmentMargin = totalRevenue > 0 ? totalProfit / totalRevenue : null;
+    const profitOnCost = totalCosts > 0 ? totalProfit / totalCosts : null;
+
+    const equityDraws = equityCF.filter(v => v < 0).reduce((a, b) => a - b, 0);
+    const equityDistributions = equityCF.filter(v => v > 0).reduce((a, b) => a + b, 0);
+    const moic = equityDraws > 0 ? equityDistributions / equityDraws : null;
+
+    let cum = 0, peakEquity = 0, paybackMonth = null, wentNegative = false;
+    for (let m = 0; m <= T; m++) {
+      cum += equityCF[m];
+      if (cum < -peakEquity) peakEquity = -cum;
+      if (cum < 0) wentNegative = true;
+      if (wentNegative && cum >= 0 && paybackMonth === null) paybackMonth = m;
+    }
+
+    let sellOutMonth = null;
+    for (let m = 0; m <= T; m++) {
+      if (inventoryByMonth[m] === 0) { sellOutMonth = m; break; }
+    }
+    const soldOutWithinHorizon = sellOutMonth !== null;
+
+    const totalFinancingCost = interestByMonth.reduce((a, b) => a + b, 0);
+    const peakDebt = Math.max(...debtBalanceByMonth);
+    const endingDebt = debtBalanceByMonth[T];
+
+    return {
+      withJisr, T, jisrUnits, conventionalUnitsTotal, jisrUnitPrice, jisrContractValue,
+      unleveredCF, equityCF, collections, costs, inventoryByMonth, unitsSoldByMonth,
+      debtBalanceByMonth, interestByMonth,
+      projectIRRAnnual, equityIRRAnnual,
+      totalProfit, totalRevenue, totalCosts, developmentMargin, profitOnCost,
+      moic, peakEquity, paybackMonth, sellOutMonth, soldOutWithinHorizon,
+      totalFinancingCost, peakDebt, endingDebt,
+      npvAtHurdle: computeNPV(unleveredCF, A.hurdleRateAnnual)
+    };
+  }
+
+  function findBreakEvenDiscount(A, baselineIRR) {
+    if (baselineIRR === null) return { solvable: false, reason: 'baseline IRR غير قابل للحساب' };
+    function f(discount) {
+      const A2 = Object.assign({}, A, { jisrDiscountPct: discount });
+      const res = runScenario(A2, true);
+      if (res.projectIRRAnnual === null) return null;
+      return res.projectIRRAnnual - baselineIRR;
+    }
+    let lo = 0, hi = 0.5;
+    let flo = f(lo), fhi = f(hi);
+    if (flo === null || fhi === null) return { solvable: false, reason: 'تعذر حساب العائد عند أطراف النطاق' };
+    if (flo < 0) return { solvable: true, discount: 0, atBound: 'lo' };
+    if (fhi > 0) return { solvable: true, discount: 0.5, atBound: 'hi' };
+    for (let i = 0; i < 60; i++) {
+      const mid = (lo + hi) / 2;
+      const fm = f(mid);
+      if (fm === null) return { solvable: false, reason: 'تعذر الحساب أثناء البحث' };
+      if (Math.abs(fm) < 1e-5) return { solvable: true, discount: mid };
+      if (flo * fm <= 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+    }
+    return { solvable: true, discount: (lo + hi) / 2 };
+  }
+
+  // ============================================================
+  // DEVELOPER PAGE — form, presets, sensitivity, dashboard, charts
+  // ============================================================
+
+  const DEV_DEFAULTS = {
+    units: 100, avgPrice: 1000000, landCost: 15000000, constructionCost: 55000000,
+    softCosts: 10000000, otherCosts: 0, marketingPct: 0.03, devPeriodMonths: 36,
+    salesLaunchMonth: 6, monthlyAbsorption: 4, depositPct: 0.10,
+    equityPct: 0.20, interestRateAnnual: 0.08, hurdleRateAnnual: 0.15,
+    jisrSharePct: 0.40, jisrDiscountPct: 0.05, jisrCommitmentMonth: 8,
+    jisrDepositPct: 0.20
+  };
+
+  const DEV_PRESETS = {
+    fast:   Object.assign({}, DEV_DEFAULTS, { monthlyAbsorption:12, jisrSharePct:0.15, jisrDiscountPct:0.03 }),
+    normal: Object.assign({}, DEV_DEFAULTS),
+    slow:   Object.assign({}, DEV_DEFAULTS, { monthlyAbsorption:1.5, jisrSharePct:0.45, jisrDiscountPct:0.06 })
+  };
+
+  const DEV_MONEY_FIELDS = ['avgPrice','landCost','constructionCost','softCosts','otherCosts'];
+  const DEV_PCT_FIELDS = ['marketingPct','depositPct','equityPct','interestRateAnnual','hurdleRateAnnual','jisrSharePct','jisrDiscountPct','jisrDepositPct'];
+  const DEV_PLAIN_FIELDS = ['units','devPeriodMonths','salesLaunchMonth','monthlyAbsorption','jisrCommitmentMonth'];
+
+  function populateDeveloperForm(A){
+    DEV_MONEY_FIELDS.forEach(k => { document.getElementById('d_'+k).value = Math.round(A[k]).toLocaleString('en-US'); });
+    DEV_PCT_FIELDS.forEach(k => { document.getElementById('d_'+k).value = (A[k]*100).toString(); });
+    DEV_PLAIN_FIELDS.forEach(k => { document.getElementById('d_'+k).value = A[k].toString(); });
+  }
+
+  function readDeveloperForm(){
+    const A = {};
+    DEV_MONEY_FIELDS.forEach(k => { A[k] = parseNumber(document.getElementById('d_'+k).value); });
+    DEV_PCT_FIELDS.forEach(k => { A[k] = parseNumber(document.getElementById('d_'+k).value) / 100; });
+    DEV_PLAIN_FIELDS.forEach(k => { A[k] = parseNumber(document.getElementById('d_'+k).value); });
+    A.completionPct = 1 - A.depositPct;
+    A.jisrCompletionPct = 1 - A.jisrDepositPct;
+    return A;
+  }
+
+  function validateDeveloperInputs(A){
+    const errs = [];
+    if(!isFinite(A.units) || A.units <= 0) errs.push('عدد الوحدات يجب أن يكون أكبر من صفر.');
+    if(!isFinite(A.avgPrice) || A.avgPrice <= 0) errs.push('متوسط سعر البيع يجب أن يكون أكبر من صفر.');
+    ['landCost','constructionCost','softCosts','otherCosts'].forEach(k => {
+      if(!isFinite(A[k]) || A[k] < 0) errs.push('التكاليف لا يمكن أن تكون سالبة.');
+    });
+    if(!isFinite(A.devPeriodMonths) || A.devPeriodMonths <= 0) errs.push('مدة التطوير يجب أن تكون أكبر من صفر.');
+    if(!isFinite(A.monthlyAbsorption) || A.monthlyAbsorption < 0) errs.push('معدل الامتصاص لا يمكن أن يكون سالبًا.');
+    if(A.jisrSharePct < 0 || A.jisrSharePct > 1) errs.push('نسبة مخزون جسر يجب أن تكون بين 0% و100%.');
+    if(A.jisrDiscountPct < 0 || A.jisrDiscountPct > 0.5) errs.push('خصم جسر خارج نطاق معقول (0% إلى 50%).');
+    if(A.equityPct < 0 || A.equityPct > 1) errs.push('نسبة حقوق ملكية المطور يجب أن تكون بين 0% و100%.');
+    if(A.depositPct < 0 || A.depositPct > 1) errs.push('نسبة دفعة الحجز يجب أن تكون بين 0% و100%.');
+    if(A.jisrDepositPct < 0 || A.jisrDepositPct > 1) errs.push('نسبة دفعة التزام جسر يجب أن تكون بين 0% و100%.');
+    return { valid: errs.length === 0, message: errs.join(' ') };
+  }
+
+  function pctFmt(x, decimals){
+    if(x === null || x === undefined || !isFinite(x)) return '—';
+    return (x*100).toFixed(decimals===undefined?1:decimals) + '%';
+  }
+  function ppFmt(x, decimals){
+    if(x === null || x === undefined || !isFinite(x)) return '—';
+    const v = x*100;
+    return (v>=0?'+':'') + v.toFixed(decimals===undefined?1:decimals) + ' نقطة';
+  }
+  function monthsFmt(x){
+    if(x === null || x === undefined) return 'لم يكتمل ضمن الأفق الزمني';
+    return x + ' شهر';
+  }
+
+  let lastDevAssumptions = null, lastDevNoJisr = null, lastDevWithJisr = null, lastDevBreakEven = null;
+
+  function applyPreset(key){
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === key));
+    populateDeveloperForm(DEV_PRESETS[key]);
+    runDeveloperModel();
+  }
+
+  function runDeveloperModel(){
+    const errBox = document.getElementById('devErrorMsg');
+    const A = readDeveloperForm();
+    const v = validateDeveloperInputs(A);
+    if(!v.valid){
+      errBox.textContent = v.message;
+      errBox.classList.add('show');
+      return;
+    }
+    errBox.classList.remove('show');
+
+    const noJisr = runScenario(A, false);
+    const withJisr = runScenario(A, true);
+    const be = findBreakEvenDiscount(A, noJisr.projectIRRAnnual);
+
+    lastDevAssumptions = A; lastDevNoJisr = noJisr; lastDevWithJisr = withJisr; lastDevBreakEven = be;
+
+    document.getElementById('devResultsWrap').style.display = 'block';
+    renderKPIStrip(noJisr, withJisr);
+    renderInsightBox(A, noJisr, withJisr);
+    renderDashTable(noJisr, withJisr);
+    renderBreakEven(A, noJisr, withJisr, be);
+    renderDevCharts(A, noJisr, withJisr, be);
+
+    // sync sensitivity sliders to the current form so the "what-if" panel starts from here
+    document.getElementById('s_jisrSharePct').value = Math.round(A.jisrSharePct*100);
+    document.getElementById('s_jisrDiscountPct').value = A.jisrDiscountPct*100;
+    document.getElementById('s_monthlyAbsorption').value = A.monthlyAbsorption;
+    document.getElementById('s_interestRateAnnual').value = A.interestRateAnnual*100;
+    onSensitivityChange();
+  }
+
+  function renderKPIStrip(noJisr, withJisr){
+    const monthsSaved = (noJisr.sellOutMonth!==null && withJisr.sellOutMonth!==null) ? (noJisr.sellOutMonth - withJisr.sellOutMonth) : null;
+    const peakEquityDelta = noJisr.peakEquity - withJisr.peakEquity;
+    const cards = [
+      { lab:'رفع العائد الداخلي للمشروع (IRR)', val: pctFmt(withJisr.projectIRRAnnual), delta: ppFmt(withJisr.projectIRRAnnual - noJisr.projectIRRAnnual), pos: withJisr.projectIRRAnnual >= noJisr.projectIRRAnnual },
+      { lab:'رفع العائد على حقوق الملكية', val: pctFmt(withJisr.equityIRRAnnual), delta: ppFmt(withJisr.equityIRRAnnual - noJisr.equityIRRAnnual), pos: withJisr.equityIRRAnnual >= noJisr.equityIRRAnnual },
+      { lab:'تسريع مدة التصريف', val: monthsFmt(withJisr.sellOutMonth), delta: monthsSaved===null?'—':((monthsSaved>=0?'-':'+')+Math.abs(monthsSaved)+' شهر'), pos: monthsSaved===null?true:monthsSaved>=0 },
+      { lab:'انخفاض أعلى احتياج لرأس المال', val: sar(withJisr.peakEquity)+' ريال', delta: (peakEquityDelta>=0?'-':'+')+sar(Math.abs(peakEquityDelta))+' ريال', pos: peakEquityDelta>=0 }
+    ];
+    function sar(x){ return Math.round(x).toLocaleString('en-US'); }
+    document.getElementById('kpiStrip').innerHTML = cards.map(c => `
+      <div class="kpi-box">
+        <div class="kpi-lab">${c.lab}</div>
+        <div class="kpi-val">${c.val}</div>
+        <div class="kpi-delta ${c.pos?'pos':'neg'}">${c.delta}</div>
+      </div>`).join('');
+  }
+
+  function renderInsightBox(A, noJisr, withJisr){
+    const profitDelta = withJisr.totalProfit - noJisr.totalProfit;
+    const irrDelta = withJisr.projectIRRAnnual - noJisr.projectIRRAnnual;
+    const monthsSaved = (noJisr.sellOutMonth!==null && withJisr.sellOutMonth!==null) ? (noJisr.sellOutMonth - withJisr.sellOutMonth) : null;
+    let txt;
+    if(irrDelta >= 0 && profitDelta < 0){
+      txt = `<b>الربح مقابل العائد:</b> انخفض إجمالي الربح بنحو ${Math.round(Math.abs(profitDelta)).toLocaleString('en-US')} ريال بسبب خصم جسر، لكن العائد الداخلي للمشروع ارتفع ${ppFmt(irrDelta)} لأن التحصيل النقدي تسارع ${monthsSaved!==null && monthsSaved>0 ? 'بمقدار '+monthsSaved+' شهرًا تقريبًا' : ''}. انخفاض بسيط في هامش الربح مقابل تسريع التدفقات النقدية ورفع العائد على رأس المال.`;
+    } else if(irrDelta >= 0 && profitDelta >= 0){
+      txt = `<b>نتيجة إيجابية على الجانبين:</b> بهذه الافتراضات، ارتفع كل من الربح الإجمالي (+${Math.round(profitDelta).toLocaleString('en-US')} ريال) والعائد الداخلي للمشروع (${ppFmt(irrDelta)}) معًا مع جسر التملك.`;
+    } else {
+      txt = `<b>بهذه الافتراضات تحديدًا، جسر لا يحسّن عائد المشروع:</b> العائد الداخلي مع جسر أقل من العائد التقليدي بمقدار ${ppFmt(Math.abs(irrDelta))}. جرّب خفض نسبة الخصم الممنوح لجسر، أو تبكير موعد التزام جسر، أو مراجعة نسبة المخزون المخصصة له في قسم الحساسية أدناه.`;
+    }
+    document.getElementById('insightBox').innerHTML = txt;
+  }
+
+  function renderDashTable(noJisr, withJisr){
+    function sar(x){ return Math.round(x).toLocaleString('en-US'); }
+    // higherIsBetter: true means "with Jisr > without Jisr" is the good direction
+    const rows = [
+      { label:'العائد الداخلي للمشروع (IRR)', a: pctFmt(noJisr.projectIRRAnnual), b: pctFmt(withJisr.projectIRRAnnual), impact: ppFmt(withJisr.projectIRRAnnual-noJisr.projectIRRAnnual), pos: withJisr.projectIRRAnnual>=noJisr.projectIRRAnnual },
+      { label:'العائد على حقوق ملكية المطور', a: pctFmt(noJisr.equityIRRAnnual), b: pctFmt(withJisr.equityIRRAnnual), impact: ppFmt(withJisr.equityIRRAnnual-noJisr.equityIRRAnnual), pos: withJisr.equityIRRAnnual>=noJisr.equityIRRAnnual },
+      { label:'صافي القيمة الحالية (NPV)', a: sar(noJisr.npvAtHurdle), b: sar(withJisr.npvAtHurdle), impact: (withJisr.npvAtHurdle>=noJisr.npvAtHurdle?'+':'')+sar(withJisr.npvAtHurdle-noJisr.npvAtHurdle), pos: withJisr.npvAtHurdle>=noJisr.npvAtHurdle },
+      { label:'إجمالي الربح', a: sar(noJisr.totalProfit), b: sar(withJisr.totalProfit), impact: (withJisr.totalProfit>=noJisr.totalProfit?'+':'')+sar(withJisr.totalProfit-noJisr.totalProfit), pos: withJisr.totalProfit>=noJisr.totalProfit },
+      { label:'أعلى احتياج لرأس مال المطور', a: sar(noJisr.peakEquity), b: sar(withJisr.peakEquity), impact: (withJisr.peakEquity<=noJisr.peakEquity?'-':'+')+sar(Math.abs(withJisr.peakEquity-noJisr.peakEquity)), pos: withJisr.peakEquity<=noJisr.peakEquity },
+      { label:'تكلفة التمويل', a: sar(noJisr.totalFinancingCost), b: sar(withJisr.totalFinancingCost), impact: (withJisr.totalFinancingCost<=noJisr.totalFinancingCost?'-':'+')+sar(Math.abs(withJisr.totalFinancingCost-noJisr.totalFinancingCost)), pos: withJisr.totalFinancingCost<=noJisr.totalFinancingCost },
+      { label:'مدة تصريف المشروع', a: monthsFmt(noJisr.sellOutMonth), b: monthsFmt(withJisr.sellOutMonth), impact: (noJisr.sellOutMonth!==null && withJisr.sellOutMonth!==null) ? ((noJisr.sellOutMonth-withJisr.sellOutMonth)+' شهر') : '—', pos: (noJisr.sellOutMonth!==null && withJisr.sellOutMonth!==null) ? withJisr.sellOutMonth<=noJisr.sellOutMonth : true },
+      { label:'مدة استرداد رأس مال المطور', a: monthsFmt(noJisr.paybackMonth), b: monthsFmt(withJisr.paybackMonth), impact: (noJisr.paybackMonth!==null && withJisr.paybackMonth!==null) ? ((noJisr.paybackMonth-withJisr.paybackMonth)+' شهر') : '—', pos: (noJisr.paybackMonth!==null && withJisr.paybackMonth!==null) ? withJisr.paybackMonth<=noJisr.paybackMonth : true }
+    ];
+    let html = '<tr><th>المؤشر</th><th>بدون جسر</th><th>مع جسر</th><th>الأثر</th></tr>';
+    rows.forEach(r => {
+      html += `<tr><td>${r.label}</td><td>${r.a}</td><td>${r.b}</td><td class="${r.pos?'impact-pos':'impact-neg'}">${r.impact}</td></tr>`;
+    });
+    document.getElementById('dashTable').innerHTML = html;
+  }
+
+  function renderBreakEven(A, noJisr, withJisr, be){
+    document.getElementById('beNoJisr').textContent = pctFmt(noJisr.projectIRRAnnual);
+    document.getElementById('beWithJisr').textContent = pctFmt(withJisr.projectIRRAnnual);
+    if(!be.solvable){
+      document.getElementById('beMaxDiscount').textContent = 'تعذر الحل';
+      document.getElementById('beHeadroom').textContent = '—';
+      document.getElementById('headroomBar').style.width = '0%';
+      document.getElementById('beNote').textContent = be.reason || '';
+      return;
+    }
+    const maxDiscount = be.discount;
+    const headroom = maxDiscount - A.jisrDiscountPct;
+    document.getElementById('beMaxDiscount').textContent = pctFmt(maxDiscount);
+    document.getElementById('beHeadroom').textContent = ppFmt(headroom);
+    document.getElementById('headroomBar').style.width = Math.min(100, (A.jisrDiscountPct/0.5)*100) + '%';
+    let note = '';
+    if(be.atBound === 'lo') note = 'حتى بدون خصم، عائد جسر أقل من العائد التقليدي بهذه الافتراضات.';
+    else if(be.atBound === 'hi') note = 'أقصى خصم اقتصادي أعلى من 50% — خارج نطاق البحث الافتراضي.';
+    else note = 'الخصم الحالي: ' + pctFmt(A.jisrDiscountPct);
+    document.getElementById('beNote').textContent = note;
+  }
+
+  function onSensitivityChange(){
+    if(!lastDevAssumptions) return;
+    const jisrShare = parseFloat(document.getElementById('s_jisrSharePct').value)/100;
+    const jisrDisc = parseFloat(document.getElementById('s_jisrDiscountPct').value)/100;
+    const absorption = parseFloat(document.getElementById('s_monthlyAbsorption').value);
+    const rate = parseFloat(document.getElementById('s_interestRateAnnual').value)/100;
+    document.getElementById('sv_jisrSharePct').textContent = Math.round(jisrShare*100)+'%';
+    document.getElementById('sv_jisrDiscountPct').textContent = (jisrDisc*100).toFixed(1)+'%';
+    document.getElementById('sv_monthlyAbsorption').textContent = absorption+' وحدة/شهر';
+    document.getElementById('sv_interestRateAnnual').textContent = Math.round(rate*100)+'%';
+
+    const A2 = Object.assign({}, lastDevAssumptions, { jisrSharePct:jisrShare, jisrDiscountPct:jisrDisc, monthlyAbsorption:absorption, interestRateAnnual:rate });
+    const adjusted = runScenario(A2, jisrShare>0);
+    const base = lastDevWithJisr;
+
+    function sar(x){ return Math.round(x).toLocaleString('en-US'); }
+    const rows = [
+      { label:'العائد الداخلي للمشروع', a: pctFmt(base.projectIRRAnnual), b: pctFmt(adjusted.projectIRRAnnual), d: ppFmt(adjusted.projectIRRAnnual-base.projectIRRAnnual) },
+      { label:'العائد على حقوق الملكية', a: pctFmt(base.equityIRRAnnual), b: pctFmt(adjusted.equityIRRAnnual), d: ppFmt(adjusted.equityIRRAnnual-base.equityIRRAnnual) },
+      { label:'إجمالي الربح', a: sar(base.totalProfit), b: sar(adjusted.totalProfit), d: (adjusted.totalProfit>=base.totalProfit?'+':'')+sar(adjusted.totalProfit-base.totalProfit) },
+      { label:'مدة التصريف', a: monthsFmt(base.sellOutMonth), b: monthsFmt(adjusted.sellOutMonth), d: (base.sellOutMonth!==null && adjusted.sellOutMonth!==null)?((base.sellOutMonth-adjusted.sellOutMonth)+' شهر'):'—' },
+      { label:'تكلفة التمويل', a: sar(base.totalFinancingCost), b: sar(adjusted.totalFinancingCost), d: (adjusted.totalFinancingCost>=base.totalFinancingCost?'+':'')+sar(adjusted.totalFinancingCost-base.totalFinancingCost) },
+      { label:'أعلى احتياج لرأس المال', a: sar(base.peakEquity), b: sar(adjusted.peakEquity), d: (adjusted.peakEquity>=base.peakEquity?'+':'')+sar(adjusted.peakEquity-base.peakEquity) }
+    ];
+    let html = '<tr><th>المؤشر</th><th>القيمة الحالية</th><th>بعد التعديل</th><th>الفرق</th></tr>';
+    rows.forEach(r => { html += `<tr><td>${r.label}</td><td>${r.a}</td><td>${r.b}</td><td>${r.d}</td></tr>`; });
+    document.getElementById('sensTable').innerHTML = html;
+  }
+
+  // ---------- charts (hand-drawn SVG, no external library) ----------
+  function buildLineChartSVG(series, opts){
+    opts = opts || {};
+    const W = opts.width || 640, H = opts.height || 190;
+    const padL = 44, padR = 8, padT = 12, padB = 22;
+    const allX = series.flatMap(s => s.data.map(p => p.x));
+    const allY = series.flatMap(s => s.data.map(p => p.y)).concat((opts.refLines||[]).map(r => r.y));
+    if(allX.length === 0) return '<div class="schedule-empty">لا توجد بيانات كافية للرسم.</div>';
+    let xMin = Math.min(...allX), xMax = Math.max(...allX);
+    let yMin = Math.min(...allY), yMax = Math.max(...allY);
+    if(yMin === yMax){ yMin -= 1; yMax += 1; }
+    const yPad = (yMax - yMin) * 0.12;
+    yMin -= yPad; yMax += yPad;
+    if(xMin === xMax) xMax = xMin + 1;
+    const xScale = x => padL + (x - xMin) / (xMax - xMin) * (W - padL - padR);
+    const yScale = y => H - padB - (y - yMin) / (yMax - yMin) * (H - padT - padB);
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="display:block;" preserveAspectRatio="xMidYMid meet">`;
+    const gridCount = 4;
+    for(let i = 0; i <= gridCount; i++){
+      const yv = yMin + (yMax - yMin) * i / gridCount;
+      const yy = yScale(yv);
+      svg += `<line x1="${padL}" y1="${yy.toFixed(1)}" x2="${W-padR}" y2="${yy.toFixed(1)}" stroke="#E7E1D4" stroke-width="1"/>`;
+      svg += `<text x="${padL-5}" y="${(yy+3).toFixed(1)}" font-size="8.5" fill="#4B5852" text-anchor="end">${opts.yFormat ? opts.yFormat(yv) : Math.round(yv)}</text>`;
+    }
+    if(yMin < 0 && yMax > 0){
+      const y0 = yScale(0);
+      svg += `<line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W-padR}" y2="${y0.toFixed(1)}" stroke="#9AA39C" stroke-width="1.3"/>`;
+    }
+    (opts.refLines||[]).forEach(r => {
+      const yy = yScale(r.y);
+      svg += `<line x1="${padL}" y1="${yy.toFixed(1)}" x2="${W-padR}" y2="${yy.toFixed(1)}" stroke="${r.color}" stroke-width="1.6" stroke-dasharray="5,4"/>`;
+    });
+    series.forEach(s => {
+      const pts = s.data.map(p => `${xScale(p.x).toFixed(1)},${yScale(p.y).toFixed(1)}`).join(' ');
+      svg += `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    });
+    (opts.markers||[]).forEach(m => {
+      svg += `<circle cx="${xScale(m.x).toFixed(1)}" cy="${yScale(m.y).toFixed(1)}" r="4.5" fill="${m.color}" stroke="#fff" stroke-width="1.5"/>`;
+    });
+    const xTicks = [xMin, Math.round((xMin+xMax)/2), xMax];
+    xTicks.forEach(x => {
+      svg += `<text x="${xScale(x).toFixed(1)}" y="${H-6}" font-size="8.5" fill="#4B5852" text-anchor="middle">${opts.xFormat ? opts.xFormat(x) : Math.round(x)}</text>`;
+    });
+    svg += '</svg>';
+    return svg;
+  }
+
+  function cumulative(arr){
+    let sum = 0;
+    return arr.map(v => (sum += v));
+  }
+
+  function seriesFromArray(arr, maxT){
+    const data = [];
+    for(let m = 0; m <= maxT; m++){
+      data.push({ x:m, y: m < arr.length ? arr[m] : arr[arr.length-1] });
+    }
+    return data;
+  }
+
+  function renderDevCharts(A, noJisr, withJisr, be){
+    const maxT = Math.max(noJisr.T, withJisr.T);
+    const cumNo = cumulative(noJisr.unleveredCF);
+    const cumWith = cumulative(withJisr.unleveredCF);
+
+    document.getElementById('chartCashflow').innerHTML = buildLineChartSVG([
+      { data: seriesFromArray(cumNo, maxT), color:'#9AA39C' },
+      { data: seriesFromArray(cumWith, maxT), color:'#C68A2E' }
+    ], { yFormat: v => (Math.abs(v)>=1e6 ? (v/1e6).toFixed(0)+'م' : Math.round(v)), xFormat: v => v+'ش' });
+
+    document.getElementById('chartInventory').innerHTML = buildLineChartSVG([
+      { data: seriesFromArray(noJisr.inventoryByMonth, maxT), color:'#9AA39C' },
+      { data: seriesFromArray(withJisr.inventoryByMonth, maxT), color:'#C68A2E' }
+    ], { yFormat: v => Math.round(v), xFormat: v => v+'ش' });
+
+    // IRR vs discount
+    const discPoints = [0,0.025,0.05,0.075,0.10,0.125,0.15,0.20,0.25,0.30];
+    const irrSeries = discPoints.map(d => {
+      const A2 = Object.assign({}, A, { jisrDiscountPct: d });
+      const r = runScenario(A2, true);
+      return { x: d*100, y: r.projectIRRAnnual !== null ? r.projectIRRAnnual*100 : null };
+    }).filter(p => p.y !== null);
+
+    const markers = [];
+    if(be.solvable && be.atBound === undefined){
+      markers.push({ x: be.discount*100, y: noJisr.projectIRRAnnual*100, color:'#123A32' });
+    }
+
+    document.getElementById('chartBreakeven').innerHTML = buildLineChartSVG([
+      { data: irrSeries, color:'#C68A2E' }
+    ], {
+      refLines: noJisr.projectIRRAnnual !== null ? [{ y: noJisr.projectIRRAnnual*100, color:'#9AA39C' }] : [],
+      markers: markers,
+      yFormat: v => v.toFixed(0)+'%', xFormat: v => v.toFixed(0)+'%'
+    });
+  }
+
+  // ============================================================
+  // FUND / جسر PAGE
+  // ============================================================
+  let currentFundScenario = 'base';
+
+  function selectFundScenario(key){
+    currentFundScenario = key;
+    document.querySelectorAll('#pageFund .tab').forEach(t => t.classList.toggle('active', t.dataset.scenario === key));
+    renderFundPage();
+  }
+
+  function renderFundPage(){
+    const sc = SCENARIOS[currentFundScenario];
+    document.getElementById('fundAssumptionLine').textContent = 'الافتراضات: ' + sc.desc + ' · مدة الاسترداد ' + sc.years + ' سنة';
+
+    const P0 = 1000000, fundContribution0 = 250000, fundPct0 = 0.25;
+    const { rows, totalPaid } = computeSchedule(P0, fundPct0, currentFundScenario);
+    const cf = [-fundContribution0].concat(rows.map(r => r.payment));
+    const irr = computeIRRMonthly(cf); // periods here are YEARS, so this IS the annual rate directly
+    const moic = totalPaid / fundContribution0;
+
+    document.getElementById('fundTotalReturned').textContent = formatSAR(totalPaid) + ' ريال';
+    document.getElementById('fundMOIC').textContent = moic.toFixed(2) + 'x';
+    document.getElementById('fundIRR').textContent = irr !== null ? (irr*100).toFixed(1)+'%' : '—';
+    document.getElementById('fundYears').textContent = sc.years + ' سنة';
+  }
+
+  function calcFundPilot(){
+    const households = parseNumber(document.getElementById('f_households').value);
+    const avgContribution = parseNumber(document.getElementById('f_avgContribution').value);
+    const box = document.getElementById('fundPilotResult');
+    if(!isFinite(households) || households <= 0 || !isFinite(avgContribution) || avgContribution <= 0){
+      box.style.display = 'block';
+      box.innerHTML = 'يرجى إدخال عدد أسر ومتوسط مساهمة صحيحين.';
+      return;
+    }
+    const total = households * avgContribution;
+    box.style.display = 'block';
+    box.innerHTML = `<b>رأس المال الإجمالي المطلوب:</b> ${formatSAR(total)} ريال، لدعم ${Math.round(households)} أسرة بمتوسط مساهمة ${formatSAR(avgContribution)} ريال لكل أسرة. هذا رقم توضيحي مبني على المدخلات أعلاه، وليس التزامًا أو تعهدًا بتمويل.`;
+  }
+  document.getElementById('f_households')?.addEventListener('input', function(){
+    const caretAtEnd = this.selectionStart === this.value.length;
+    const num = parseNumber(this.value);
+    if(!isNaN(num)){ this.value = Math.floor(num).toLocaleString('en-US'); if(caretAtEnd) this.setSelectionRange(this.value.length, this.value.length); }
+  });
+  formatLiveInput(document.getElementById('f_avgContribution'));
+  ['avgPrice','landCost','constructionCost','softCosts','otherCosts'].forEach(function(k){
+    const el = document.getElementById('d_'+k);
+    if(el) formatLiveInput(el);
+  });
+
+  // ---------- boot ----------
+  populateDeveloperForm(DEV_DEFAULTS);
+  renderFundPage();
+</script>
+</body>
+</html>
